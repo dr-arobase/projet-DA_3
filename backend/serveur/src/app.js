@@ -38,14 +38,19 @@ app.set('trust proxy', 1);
 app.use(helmet({
   contentSecurityPolicy: false,
   hsts: false,
+  // nginx est l'unique propriétaire de ces en-têtes; évite les doublons en amont.
+  frameguard: false,
+  noSniff: false,
 }));
 
 // Middlewares de parsing
 app.use(express.json());
 app.use(verifyCsrf);
 
-// Serveur Swagger UI
-app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
+// Swagger reste disponible localement, mais ne révèle pas la carte d'API en production.
+if (process.env.NODE_ENV !== 'production') {
+  app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
+}
 
 // Enregistrement des routes de l'API
 app.use('/api/auth', authRoutes);

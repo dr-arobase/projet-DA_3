@@ -11,14 +11,16 @@ const MAX_CANDIDAT = 1000;
 const RAISONS_REFUS = ['refuse', 'occupe', 'sans-reponse'];
 export const DUREE_SONNERIE = 30 * 1000; // comme la sonnerie côté navigateur
 
-// Invitations pas encore décrochées, par numéro d'appel : { from, to, video, expire }
-// (en mémoire : un redémarrage du serveur coupe de toute façon les appels en cours)
+// Invitations et appels acceptés gardent leur paire d'agents pour contrôler chaque événement.
+// En mémoire : un redémarrage du serveur coupe de toute façon les appels en cours.
 const invitations = new Map();
 
 // Un agent vient de se connecter : les appels qui lui sont destinés et sonnent encore lui parviennent
 export function livrerAppelsEnAttente(userId, envoyerA, maintenant = Date.now()) {
   for (const [callId, i] of invitations) {
-    if (i.to === userId && i.expire > maintenant) envoyerA(userId, 'call:incoming', { callId, video: i.video, from: i.from });
+    if (!i.accepted && i.to === userId && i.expire > maintenant) {
+      envoyerA(userId, 'call:incoming', { callId, video: i.video, from: i.from });
+    }
   }
 }
 
@@ -58,18 +60,13 @@ export function registerCallHandlers(socket, { estConnecte, envoyerA, laisserApp
   const moi = socket.user;
   const repondre = (ack, resultat) => { if (typeof ack === 'function') ack(resultat); };
 
-  // Destinataire valide : un autre agent, connecté en ce moment
-  const destinataire = (payload) => {
-    const to = lireId(payload?.to);
-    return to && to !== moi.id && estConnecte(to) ? to : null;
-  };
-
-  // Fin d'un appel jamais décroché : on l'oublie et, s'il le faut, on laisse un « Appel manqué »
+  // Seul le couple associé au callId peut échanger la signalisation ou terminer l'appel.
   const clore = (callId, manque) => {
     const i = invitations.get(callId);
     if (!i) return;
+    clearTimeout(i.timer);
     invitations.delete(callId);
-    if (manque) {
+    if (manque && !i.accepted) {
       Promise.resolve()
         .then(() => laisserAppelManque({ fromId: i.from.id, toId: i.to, video: i.video }))
         .catch((err) => console.error('Appel manqué non enregistré :', err));
@@ -83,14 +80,17 @@ export function registerCallHandlers(socket, { estConnecte, envoyerA, laisserApp
 
     // Une invitation à la fois vers le même agent : pas de rafale d'« appels manqués »
     const maintenant = Date.now();
-    const dejaEnCours = [...invitations.values()].some((i) => i.from.id === moi.id && i.to === to && i.expire > maintenant);
+    const dejaEnCours = [...invitations.values()].some((i) =>
+      i.from.id === moi.id && i.to === to && (i.accepted || i.expire > maintenant));
     if (dejaEnCours || invitations.has(callId)) return repondre(ack, { error: 'Un appel vers cet agent est déjà en cours' });
 
     const video = payload.video === true;
     const from = { id: moi.id, badge_number: moi.badge_number };
-    invitations.set(callId, { from, to, video, expire: Date.now() + DUREE_SONNERIE });
+    const invitation = { from, to, video, expire: Date.now() + DUREE_SONNERIE, accepted: false };
+    invitations.set(callId, invitation);
     // Filet de sécurité : sans nouvelles de l'appelant (onglet fermé), l'invitation finit en appel manqué
-    setTimeout(() => clore(callId, true), DUREE_SONNERIE + 5000).unref?.();
+    invitation.timer = setTimeout(() => clore(callId, true), DUREE_SONNERIE + 5000);
+    invitation.timer.unref?.();
 
     // Hors ligne : ça sonnera s'il se connecte avant la fin de la sonnerie
     if (!estConnecte(to)) return repondre(ack, { ok: true, horsLigne: true });
@@ -98,35 +98,55 @@ export function registerCallHandlers(socket, { estConnecte, envoyerA, laisserApp
     return repondre(ack, { ok: true });
   });
 
-  // Réponse de l'appelé, ou fin de l'appel par l'un des deux
-  for (const evenement of ['call:accept', 'call:refuse', 'call:end']) {
-    socket.on(evenement, (payload) => {
-      const callId = lireCallId(payload?.callId);
-      // Seuls les deux agents de l'appel peuvent le clore. Décroché : plus un appel manqué.
-      // Refusé exprès : rien à laisser. Fin ou « sans réponse » avant de décrocher : appel manqué.
-      const invitation = callId && invitations.get(callId);
-      if (invitation && [invitation.from.id, invitation.to].includes(moi.id)) {
-        if (evenement === 'call:accept') invitations.delete(callId);
-        else clore(callId, !(evenement === 'call:refuse' && payload?.reason === 'refuse'));
-      }
-      const to = destinataire(payload);
-      if (!callId || !to) return;
-      const donnees = { callId, from: moi.id };
-      if (evenement === 'call:refuse') {
-        donnees.reason = RAISONS_REFUS.includes(payload.reason) ? payload.reason : 'refuse';
-      }
-      envoyerA(to, evenement, donnees);
-      // L'appel a été pris ou refusé dans un onglet : les autres onglets de l'appelé arrêtent de sonner
-      if (evenement !== 'call:end') socket.to(`agent:${moi.id}`).emit('call:handled', { callId });
-    });
-  }
+  socket.on('call:accept', (payload) => {
+    const callId = lireCallId(payload?.callId);
+    const invitation = callId && invitations.get(callId);
+    if (!invitation || invitation.accepted || invitation.to !== moi.id || invitation.expire <= Date.now()) return;
+
+    invitation.accepted = true;
+    clearTimeout(invitation.timer);
+    envoyerA(invitation.from.id, 'call:accept', { callId, from: moi.id });
+    // L'appel a été pris dans un onglet : les autres onglets de l'appelé arrêtent de sonner.
+    socket.to(`agent:${moi.id}`).emit('call:handled', { callId });
+  });
+
+  socket.on('call:refuse', (payload) => {
+    const callId = lireCallId(payload?.callId);
+    const invitation = callId && invitations.get(callId);
+    if (!invitation || invitation.accepted || invitation.to !== moi.id) return;
+
+    const reason = RAISONS_REFUS.includes(payload.reason) ? payload.reason : 'refuse';
+    clore(callId, reason !== 'refuse');
+    envoyerA(invitation.from.id, 'call:refuse', { callId, from: moi.id, reason });
+  });
+
+  socket.on('call:end', (payload) => {
+    const callId = lireCallId(payload?.callId);
+    const invitation = callId && invitations.get(callId);
+    if (!invitation) return;
+
+    const estAppelant = invitation.from.id === moi.id;
+    const estAppelee = invitation.to === moi.id;
+    if (!estAppelant && !(invitation.accepted && estAppelee)) return;
+
+    const to = estAppelant ? invitation.to : invitation.from.id;
+    clore(callId, !invitation.accepted);
+    if (estConnecte(to)) envoyerA(to, 'call:end', { callId, from: moi.id });
+  });
 
   // Offre, réponse et candidats ICE, validés puis relayés tels quels à l'autre agent
   socket.on('call:signal', (payload) => {
     const callId = lireCallId(payload?.callId);
-    const to = destinataire(payload);
+    const invitation = callId && invitations.get(callId);
+    if (!invitation?.accepted) return;
+    const to = invitation.from.id === moi.id
+      ? invitation.to
+      : invitation.to === moi.id
+        ? invitation.from.id
+        : null;
+    if (!to || payload.to !== to || !estConnecte(to)) return;
     const data = nettoyerSignal(payload?.data);
-    if (!callId || !to || !data) return;
+    if (!data) return;
     envoyerA(to, 'call:signal', { callId, from: moi.id, data });
   });
 }

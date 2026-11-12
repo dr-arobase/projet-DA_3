@@ -48,7 +48,19 @@ export const pool = {
 /** Crée les tables (schema.sql), puis les remplit (seed.sql) si la base est vide. */
 export async function initializeDatabase() {
   db.exec(readSql('schema.sql'));
+  // Les bases SQLite déjà créées doivent aussi recevoir la nouvelle colonne de révocation.
+  const userColumns = db.prepare('PRAGMA table_info(app_user)').all();
+  if (!userColumns.some(({ name }) => name === 'session_version')) {
+    db.exec('ALTER TABLE app_user ADD COLUMN session_version INTEGER NOT NULL DEFAULT 0');
+  }
   db.exec(`
+    CREATE TABLE IF NOT EXISTS attachment_upload_quota (
+      user_id INTEGER NOT NULL REFERENCES app_user(id) ON DELETE CASCADE,
+      window_start INTEGER NOT NULL,
+      upload_count INTEGER NOT NULL,
+      uploaded_bytes INTEGER NOT NULL,
+      PRIMARY KEY (user_id, window_start)
+    );
     CREATE TABLE IF NOT EXISTS login_rate_limit (
       client_key TEXT PRIMARY KEY,
       window_start INTEGER NOT NULL,

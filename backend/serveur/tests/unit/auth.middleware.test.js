@@ -28,6 +28,14 @@ async function run(authorization) {
   return { req, res, next };
 }
 
+async function runWithCookie(token) {
+  const req = { headers: { cookie: `crimetracker_session=${token}` } };
+  const res = mockRes();
+  const next = jest.fn();
+  await verifyToken(req, res, next);
+  return { req, res, next };
+}
+
 describe('verifyToken', () => {
   beforeEach(() => {
     query.mockReset();
@@ -50,26 +58,26 @@ describe('verifyToken', () => {
     expect(next).not.toHaveBeenCalled();
   });
 
-  test('403 si le jeton est invalide', async () => {
+  test('401 si le jeton est invalide', async () => {
     const { res, next } = await run('Bearer invalide');
 
-    expect(res.status).toHaveBeenCalledWith(403);
+    expect(res.status).toHaveBeenCalledWith(401);
     expect(next).not.toHaveBeenCalled();
   });
 
-  test('403 si le jeton est signé avec un autre secret', async () => {
+  test('401 si le jeton est signé avec un autre secret', async () => {
     const token = jwt.sign({ id: 1 }, 'autre-secret');
     const { res, next } = await run(`Bearer ${token}`);
 
-    expect(res.status).toHaveBeenCalledWith(403);
+    expect(res.status).toHaveBeenCalledWith(401);
     expect(next).not.toHaveBeenCalled();
   });
 
-  test('403 si le jeton est expiré', async () => {
+  test('401 si le jeton est expiré', async () => {
     const token = jwt.sign({ id: 1 }, 'test-secret', { expiresIn: -10 });
     const { res, next } = await run(`Bearer ${token}`);
 
-    expect(res.status).toHaveBeenCalledWith(403);
+    expect(res.status).toHaveBeenCalledWith(401);
     expect(next).not.toHaveBeenCalled();
   });
 
@@ -81,7 +89,7 @@ describe('verifyToken', () => {
     expect(res.status).not.toHaveBeenCalled();
     expect(req.user).toMatchObject({ id: 3, role: 'policier' });
     expect(query).toHaveBeenCalledWith(
-      'SELECT id, badge_number, role, grade, is_active FROM app_user WHERE id = $1',
+      'SELECT id, badge_number, role, grade, is_active, session_version FROM app_user WHERE id = $1',
       [3]
     );
   });
@@ -94,7 +102,13 @@ describe('verifyToken', () => {
     const { req, next } = await run(`Bearer ${token}`);
 
     expect(next).toHaveBeenCalledTimes(1);
-    expect(req.user).toEqual({ id: 3, badge_number: 'PL-003', role: 'policier', grade: 'sergent' });
+    expect(req.user).toEqual({
+      id: 3,
+      badge_number: 'PL-003',
+      role: 'policier',
+      grade: 'sergent',
+      session_version: 0,
+    });
   });
 
   test('401 si le compte a été désactivé après la création du jeton', async () => {
@@ -106,6 +120,21 @@ describe('verifyToken', () => {
 
     expect(res.status).toHaveBeenCalledWith(401);
     expect(res.json).toHaveBeenCalledWith({ message: 'Compte désactivé.' });
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  test('401 si la version de session a changé depuis la création du jeton', async () => {
+    query.mockResolvedValueOnce({
+      rows: [{
+        id: 3, badge_number: 'PL-003', role: 'policier', grade: 'sergent',
+        is_active: true, session_version: 1,
+      }],
+    });
+    const token = jwt.sign({ id: 3, session_version: 0 }, 'test-secret');
+    const { res, next } = await runWithCookie(token);
+
+    expect(res.status).toHaveBeenCalledWith(401);
+    expect(res.json).toHaveBeenCalledWith({ message: 'Session révoquée.' });
     expect(next).not.toHaveBeenCalled();
   });
 

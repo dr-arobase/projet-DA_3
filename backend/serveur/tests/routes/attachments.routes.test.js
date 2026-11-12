@@ -58,7 +58,15 @@ const HTML = Buffer.from('<html><script>alert(1)</script></html>');
 
 // Réponses de la base selon la requête
 function base({ destinataireActif = true, membres = [MOI, 2], message = null } = {}) {
+  let uploadCount = 0;
+  let uploadedBytes = 0;
   query.mockImplementation(async (sql, params = []) => {
+    if (sql.includes('INSERT INTO attachment_upload_quota')) {
+      if (uploadCount >= params[3] || uploadedBytes + params[2] > params[4]) return { rows: [] };
+      uploadCount += 1;
+      uploadedBytes += params[2];
+      return { rows: [{ user_id: params[0] }] };
+    }
     if (sql.includes('FROM app_user WHERE id')) {
       return { rows: [{ id: params[0], is_active: destinataireActif }] };
     }
@@ -124,6 +132,18 @@ describe('POST /api/messages/attachments', () => {
     expect(res.status).toBe(201);
     expect(res.body.data.attachment_kind).toBe('audio');
     expect(emitToUsers).toHaveBeenCalledWith([MOI, 2, 5], 'group:message', expect.objectContaining({ id: 50 }));
+  });
+
+  test('429 après 50 téléversements quotidiens par le même agent', async () => {
+    base();
+    for (let i = 0; i < 50; i += 1) {
+      expect((await envoyer(PNG, 'image/png', { recipient_id: 2 })).status).toBe(201);
+    }
+
+    const response = await envoyer(PNG, 'image/png', { recipient_id: 2 });
+
+    expect(response.status).toBe(429);
+    expect(response.body.message).toMatch(/Limite quotidienne/);
   });
 
   test('415 : une page HTML déguisée en PNG est refusée (le type est vérifié sur les octets)', async () => {

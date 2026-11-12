@@ -29,8 +29,8 @@ describe('Application Express', () => {
 
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toMatch(/application\/json/);
-    expect(res.headers['x-content-type-options']).toBe('nosniff');
-    expect(res.headers['x-frame-options']).toBe('SAMEORIGIN');
+    expect(res.headers['x-content-type-options']).toBeUndefined();
+    expect(res.headers['x-frame-options']).toBeUndefined();
     expect(res.headers['x-powered-by']).toBeUndefined();
     expect(res.body).toEqual({
       message: 'API CrimeTracker opérationnelle',
@@ -38,7 +38,7 @@ describe('Application Express', () => {
     });
   });
 
-  test('GET /api-docs/ sert l\'interface Swagger', async () => {
+  test('GET /api-docs/ sert l’interface Swagger en développement', async () => {
     const res = await request(app).get('/api-docs/');
 
     expect(res.status).toBe(200);

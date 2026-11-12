@@ -12,7 +12,10 @@ import path from 'node:path';
 process.env.JWT_SECRET = 'test-secret';
 
 const query = jest.fn();
-const loginRateLimit = jest.fn((req, res, next) => next());
+const loginRateLimit = jest.fn((req, res, next) => {
+  req.recordLoginFailure = async () => {};
+  next();
+});
 jest.unstable_mockModule('../../src/config/db.js', () => ({
   pool: { query },
   initializeDatabase: jest.fn(),
@@ -98,7 +101,7 @@ describe('POST /api/auth/login', () => {
     expect(res.status).toBe(401);
   });
 
-  test('200 avec un jeton et l\'agent si les identifiants sont bons', async () => {
+  test('200 avec le cookie et l\'agent, sans jeton dans le corps', async () => {
     query.mockResolvedValue({ rows: [agent()] });
 
     const res = await request(app)
@@ -106,10 +109,12 @@ describe('POST /api/auth/login', () => {
       .send({ badge_number: 'PL-003', password: 'secret123' });
 
     expect(res.status).toBe(200);
-    expect(res.body.token).toEqual(expect.any(String));
+    expect(res.body).not.toHaveProperty('token');
     expect(res.body.user).toMatchObject({ id: 3, badge_number: 'PL-003', role: 'policier' });
     expect(res.body.user).not.toHaveProperty('password_hash');
-    expect(jwt.verify(res.body.token, 'test-secret').id).toBe(3);
+    const sessionCookie = res.headers['set-cookie'].find((cookie) => cookie.startsWith('crimetracker_session='));
+    const token = sessionCookie.split(';')[0].slice('crimetracker_session='.length);
+    expect(jwt.verify(token, 'test-secret').id).toBe(3);
     expect(loginRateLimit).toHaveBeenCalled();
   });
 
@@ -151,12 +156,12 @@ describe('POST /api/auth/logout', () => {
     expect(res.status).toBe(401);
   });
 
-  test('403 avec un jeton invalide', async () => {
+  test('401 avec un jeton invalide', async () => {
     const res = await request(app)
       .post('/api/auth/logout')
       .set('Authorization', 'Bearer faux.jeton.jwt');
 
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(401);
   });
 
   test('200 avec un jeton valide', async () => {
@@ -245,6 +250,7 @@ describe('POST /api/auth/change-password', () => {
     expect(res.status).toBe(200);
     const [sql, [hash, id]] = query.mock.calls[1];
     expect(sql).toMatch(/UPDATE app_user SET password_hash/);
+    expect(sql).toMatch(/session_version = session_version \+ 1/);
     expect(id).toBe(3);
     expect(await bcrypt.compare('nouveau123', hash)).toBe(true);
   });

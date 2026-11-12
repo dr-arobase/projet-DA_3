@@ -42,12 +42,13 @@ describe('statut des comptes dans PostgreSQL', () => {
       role: 'policier',
       grade: 'sergent',
       is_active: true,
+      session_version: 0,
     };
     query.mockResolvedValueOnce({ rows: [account] });
 
     await expect(getAccountAuthInfo(7)).resolves.toEqual(account);
     expect(query).toHaveBeenCalledWith(
-      'SELECT id, badge_number, role, grade, is_active FROM app_user WHERE id = $1',
+      'SELECT id, badge_number, role, grade, is_active, session_version FROM app_user WHERE id = $1',
       [7]
     );
   });

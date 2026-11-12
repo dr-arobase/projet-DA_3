@@ -8,6 +8,8 @@ SET client_encoding = 'UTF8';
 
 -- Photo de profil (page « Mon profil »)
 ALTER TABLE app_user ADD COLUMN IF NOT EXISTS avatar_url VARCHAR(500);
+-- Version partagée pour invalider immédiatement les jetons après déconnexion ou changement de mot de passe.
+ALTER TABLE app_user ADD COLUMN IF NOT EXISTS session_version INTEGER NOT NULL DEFAULT 0;
 
 -- Position d'un signalement, pour la carte (#21). Facultative : un signalement peut n'avoir qu'un lieu écrit.
 ALTER TABLE sighting ADD COLUMN IF NOT EXISTS latitude DOUBLE PRECISION;
@@ -93,6 +95,15 @@ ALTER TABLE message ADD COLUMN IF NOT EXISTS attachment_name VARCHAR(255);
 ALTER TABLE message ADD COLUMN IF NOT EXISTS attachment_type VARCHAR(50);
 ALTER TABLE message ADD COLUMN IF NOT EXISTS attachment_size INTEGER;
 ALTER TABLE message ADD COLUMN IF NOT EXISTS attachment_kind VARCHAR(10); -- 'image', 'audio' ou 'file'
+
+-- Quota journalier atomique par agent pour empêcher une saturation du disque par les téléversements.
+CREATE TABLE IF NOT EXISTS attachment_upload_quota (
+    user_id         INTEGER NOT NULL REFERENCES app_user(id) ON DELETE CASCADE,
+    window_start    BIGINT NOT NULL,
+    upload_count    INTEGER NOT NULL,
+    uploaded_bytes  BIGINT NOT NULL,
+    PRIMARY KEY (user_id, window_start)
+);
 
 -- Réactions aux messages (emoji) : une par agent et par message, comme dans Messenger.
 -- Toucher un autre emoji remplace la réaction ; retoucher le même la retire.

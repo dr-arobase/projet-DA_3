@@ -14,8 +14,7 @@ export default function AuthProvider({ children }) {
     api.moi()
       .then(({ user }) => mettreAJourUtilisateur(user))
       .catch((err) => {
-        // 401 : pas de cookie ou compte inactif ; 403 : jeton expiré ou invalide
-        if (err.status === 401 || err.status === 403) {
+        if (err.status === 401) {
           effacerSession();
           setUtilisateur(null);
         }

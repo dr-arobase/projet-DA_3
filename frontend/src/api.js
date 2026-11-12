@@ -38,7 +38,8 @@ export async function requete(chemin, { method = 'GET', body } = {}) {
 
   const donnees = await reponse.json().catch(() => ({}));
   if (!reponse.ok) {
-    if ((reponse.status === 401 || reponse.status === 403)
+    // Seule une authentification absente/invalide renvoie à la connexion; 403 signifie rôle insuffisant.
+    if (reponse.status === 401
       && !chemin.startsWith('/api/auth/login')
       && !chemin.startsWith('/api/auth/github')) {
       window.location.assign('/connexion');

@@ -18,5 +18,6 @@ export function signToken(payload) {
 }
 
 export function verifyToken(token) {
-  return jwt.verify(token, getSecret());
+  // Accepte uniquement l'algorithme symétrique utilisé par signToken.
+  return jwt.verify(token, getSecret(), { algorithms: ['HS256'] });
 }

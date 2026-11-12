@@ -4,6 +4,7 @@ import {
   COOKIE_NAME, CSRF_COOKIE_NAME, cookieOptions, csrfCookieOptions, readCookie,
 } from '../utils/session.js';
 import { createCsrfToken } from '../utils/csrf.js';
+import { disconnectUser } from '../sockets/index.js';
 
 export const login = async (req, res) => {
   const { badge_number, password, se_souvenir } = req.body || {};
@@ -16,14 +17,23 @@ export const login = async (req, res) => {
   try {
     const data = await authService.loginUser(badge_number, password);
     // Le navigateur garde le jeton dans un cookie httpOnly ; il reste aussi dans
-    // la réponse pour les clients sans cookie (Swagger, scripts, Socket.IO en Node).
+    // un cookie csrf distinct pour protéger les requêtes qui modifient les données.
     const seSouvenir = se_souvenir === true || se_souvenir === 'true';
     res.cookie(COOKIE_NAME, data.token, cookieOptions(seSouvenir));
     res.cookie(CSRF_COOKIE_NAME, createCsrfToken(), csrfCookieOptions(seSouvenir));
-    return res.json(data);
+    // Le navigateur s'authentifie avec le cookie httpOnly; ne jamais exposer le jeton au JavaScript.
+    const response = { ...data };
+    delete response.token;
+    return res.json(response);
   } catch (error) {
     // Gestion des erreurs métiers renvoyées par le service
     if (error.message === 'INVALID_CREDENTIALS') {
+      try {
+        await req.recordLoginFailure();
+      } catch (rateLimitError) {
+        console.error('Impossible de compter un échec de connexion:', rateLimitError);
+        return res.status(500).json({ message: 'Erreur serveur' });
+      }
       return res.status(401).json({ message: 'Identifiants invalides ou compte inactif' });
     }
 
@@ -85,7 +95,9 @@ export const githubCallback = async (req, res) => {
 export const logout = async (req, res) => {
   try {
     // req.user est disponible grâce au middleware verifyToken
-    const result = await authService.logoutUser();
+    const result = await authService.logoutUser(req.user.id);
+    // Ferme aussi les connexions temps réel existantes de cet agent.
+    disconnectUser(req.user.id);
     const options = cookieOptions();
     delete options.maxAge;
     res.clearCookie(COOKIE_NAME, options);
@@ -129,6 +141,8 @@ export const changePassword = async (req, res) => {
 
   try {
     const result = await authService.changePassword(req.user.id, old_password, new_password);
+    // La mise à jour de la version révoque les autres connexions; déconnecte les sockets courants.
+    disconnectUser(req.user.id);
     return res.json(result);
   } catch (error) {
     if (error.message === 'WRONG_PASSWORD') {

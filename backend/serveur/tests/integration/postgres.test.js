@@ -97,6 +97,7 @@ describeDb('Intégration PostgreSQL', () => {
           'alert',
           'audit_log',
           'login_rate_limit',
+          'attachment_upload_quota',
         ])
       );
     });
@@ -116,7 +117,9 @@ describeDb('Intégration PostgreSQL', () => {
 
       expect(res.status).toBe(200);
       expect(res.body.user).toMatchObject({ id: userId, badge_number: BADGE, role: 'policier' });
-      token = res.body.token;
+      const sessionCookie = res.headers['set-cookie']
+        .find((cookie) => cookie.startsWith('crimetracker_session='));
+      token = sessionCookie.split(';')[0].slice('crimetracker_session='.length);
     });
 
     test('login refusé avec un mauvais mot de passe', async () => {
@@ -133,6 +136,14 @@ describeDb('Intégration PostgreSQL', () => {
         .set('Authorization', `Bearer ${token}`);
 
       expect(res.status).toBe(200);
+    });
+
+    test('un jeton copié avant la déconnexion reçoit 401', async () => {
+      const res = await request(app)
+        .get('/api/auth/me')
+        .set('Cookie', `crimetracker_session=${token}`);
+
+      expect(res.status).toBe(401);
     });
 
     test('un ancien jeton est refusé immédiatement après la désactivation du compte', async () => {

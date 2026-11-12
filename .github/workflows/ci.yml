@@ -41,7 +41,7 @@ jobs:
       - name: Installer Node.js
         uses: actions/setup-node@v5
         with:
-          node-version: 24
+          node-version: 22
           cache: npm
           cache-dependency-path: |
             backend/package-lock.json
@@ -60,7 +60,8 @@ jobs:
 
   build_and_publish:
     name: Construire et publier les images Docker (main seulement)
-    needs: verification
+    # La publication n'a lieu qu'après les tests et la construction complète de Compose.
+    needs: [verification, compose]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
@@ -97,10 +98,19 @@ jobs:
       - name: Construire et démarrer les trois services
         run: docker compose up -d --build --wait --wait-timeout 180
 
-      - name: Vérifier le frontend, l'API et Swagger à travers nginx
+      - name: Vérifier le frontend et l'API à travers nginx
         run: |
           curl -fsS http://localhost:8080/ | grep -q '<div id="root">'
-          curl -fsS http://localhost:8080/api-docs/ | grep -q swagger-ui
+          # En production, nginx doit envoyer une seule valeur pour chaque en-tête de sécurité.
+          headers=$(curl -fsSI http://localhost:8080/)
+          printf '%s\n' "$headers" | grep -iq '^Cache-Control: no-cache'
+          for header in x-frame-options x-content-type-options; do
+            test "$(printf '%s\n' "$headers" | grep -ic "^$header:")" -eq 1
+          done
+          asset=$(curl -fsS http://localhost:8080/ | grep -oE '/assets/[^"]+\.js' | head -n 1)
+          asset_headers=$(curl -fsSI "http://localhost:8080$asset")
+          printf '%s\n' "$asset_headers" | grep -iq '^Cache-Control: public, max-age=31536000, immutable'
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/api-docs/)" = 404
           curl -fsS -X POST http://localhost:8080/api/auth/login             -H 'Content-Type: application/json'             -d '{"badge_number":"inconnu","password":"x"}' -o /dev/null -w '%{http_code}' | grep -q 401
 
       - name: Journaux en cas d'échec

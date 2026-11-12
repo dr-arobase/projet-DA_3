@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "type": "module",
   "main": "serveur/src/server.js",
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "start": "node serveur/src/server.js",
     "dev": "node --watch serveur/src/server.js",

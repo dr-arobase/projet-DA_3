@@ -21,7 +21,16 @@ Puis ouvrir **http://localhost:8080**.
 - La documentation de l'API (Swagger) est sur http://localhost:8080/api-docs.
 - Avant le premier démarrage, copier `.env.example` en `.env` à la racine et définir `JWT_SECRET` avec une valeur aléatoire (32 octets ou plus sont recommandés). Par exemple, générer une valeur avec `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"` puis la copier dans `.env`. Sans ce secret, Docker et l'API refusent de démarrer. Pour `npm run dev`, définir aussi `JWT_SECRET` dans `backend/.env`.
 - Les valeurs par défaut suffisent en local. Pour les changer, copier `.env.example` en `.env` à la racine.
-- `JWT_SECRET` doit être défini dans le fichier `.env` à la racine. Il signe les jetons de session ; utiliser une chaîne aléatoire longue et unique en environnement de développement et de production. La valeur par défaut de `compose.yml` n'est qu'un exemple local et ne doit pas être utilisée en production.
+- `JWT_SECRET` doit être défini dans le fichier `.env` à la racine. Il signe les jetons de session ; utiliser une chaîne aléatoire longue et unique en environnement de développement et de production. Compose refuse de démarrer si cette variable manque.
+
+## Sécurité
+
+- **CSRF** : les requêtes qui modifient des données exigent une origine autorisée et un jeton CSRF lié au cookie; le cookie de session `SameSite=Lax` ajoute une protection.
+- **Sessions** : le JWT est conservé dans un cookie `HttpOnly`, jamais renvoyé dans le JSON du login. La déconnexion et le changement de mot de passe révoquent les anciens jetons; l'expiration ou un jeton invalide répond `401`.
+- **Limite de connexion** : seuls les échecs sont comptés pendant 15 minutes, avec un plafond de 5 par matricule et 100 par adresse IP. Les compteurs partagés sont stockés sous forme de HMAC.
+- **Pièces jointes** : chaque agent peut envoyer au plus 50 fichiers ou 200 Mo par jour; l'API répond `429` au-delà. La limite est atomique et partagée entre les instances du serveur.
+- **Permissions** : les refus HTTP `401`/`403` sont inventoriés dans `backend/serveur/tests/routes/permissions.routes.test.js`; `backend/serveur/tests/unit/appels.test.js` vérifie que seuls les participants à un appel peuvent accepter, refuser, terminer ou relayer sa signalisation.
+- **Secrets** : générer un `JWT_SECRET` neuf pour chaque environnement. Une clé publiée dans l'historique Git est compromise et ne doit jamais être réutilisée.
 
 ### Connexion GitHub
 
@@ -50,13 +59,13 @@ docker compose exec api node scripts/compte-equipe.js     # avec Docker
 cd backend && node scripts/compte-equipe.js               # sans Docker (npm run dev)
 ```
 
-> Ces comptes ne sont créés que dans une base **vide**. Si votre base a été créée avant l'ajout de ces mots de passe, réinitialisez-la (`docker compose down -v`) ou, dans `backend/`, lancez `node scripts/set-passwords.js Alpha2026!` (change le mot de passe de **tous** les comptes).
+> Ces comptes ne sont créés que dans une base **vide**. Si votre base a été créée avant l'ajout de ces mots de passe, réinitialisez-la (`docker compose down -v`) ou, dans `backend/`, lancez `node scripts/set-passwords.js <motDePasse> --oui` (change le mot de passe de **tous** les comptes; interdit en production).
 
 ---
 
 ## Développer
 
-Il faut Node.js (version LTS, voir `.nvmrc`) et Docker pour la base de données.
+Il faut Node.js 22 (voir `.nvmrc`) et Docker pour la base de données.
 
 ```bash
 npm run dev

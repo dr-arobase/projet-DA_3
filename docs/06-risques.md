@@ -17,6 +17,7 @@ Le sprint 2 a confirmé la nécessité d'un discipline de revue et de documentat
 |---|---|---|---|---|---|
 | 10 | **Concentration des contributions** | Élevée | Élevé | Un seul membre a publié des commits pendant plusieurs jours. | Rappeler la règle d'équilibre jusqu'au sprint 3, relire les branches actives et attribuer des tâches de validation à chacun. |
 | 11 | **Fusion sans revue** | Élevée | Élevé | Une PR est mergée sans commentaire de relecture. | Mise en place d'une revue obligatoire avant fusion et de contrôles de cohérence sur les tickets, l'équipe et le journal. |
+| 12 | **Clé JWT publiée dans l'historique Git** | Élevée | Critique | L'ancienne valeur de `JWT_SECRET` a été commise dans `.env.example` et reste lisible dans l'historique. | La considérer compromise à jamais; ne jamais la réutiliser. Utiliser une nouvelle clé dans chaque environnement et vérifier dans la configuration Azure que l'ancienne valeur n'est pas active. |
 
 ---
 

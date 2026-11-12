@@ -2,7 +2,7 @@
  * Inventaire des permissions : chaque route protégée a un test de refus.
  *
  *   - sans jeton            → 401 (toutes les routes protégées)
- *   - jeton invalide        → 403 (toutes les routes protégées)
+ *   - jeton invalide        → 401 (toutes les routes protégées)
  *   - compte désactivé      → 401 (toutes les routes protégées)
  *   - rôle insuffisant      → 403 (routes réservées à un rôle)
  *   - rôle suffisant        → la requête passe le contrôle d'accès (ni 401 ni 403)
@@ -139,11 +139,11 @@ describe('sans jeton : 401', () => {
   });
 });
 
-describe('jeton invalide : 403', () => {
+describe('jeton invalide : 401', () => {
   test.each(ROUTES)('%s %s', async (method, url) => {
     const res = await send(method, url, 'Bearer faux-jeton');
 
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(401);
     expect(query).not.toHaveBeenCalled();
   });
 });

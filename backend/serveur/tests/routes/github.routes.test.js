@@ -17,8 +17,12 @@ jest.unstable_mockModule('../../src/config/db.js', () => ({
   withTransaction: jest.fn(),
 }));
 
+// Ce fichier teste OAuth GitHub; les échecs de login ne consomment pas le quota ici.
 jest.unstable_mockModule('../../src/middleware/login-rate-limit.middleware.js', () => ({
-  limitLoginAttempts: (req, res, next) => next(),
+  limitLoginAttempts: (req, res, next) => {
+    req.recordLoginFailure = async () => {};
+    next();
+  },
 }));
 
 const github = {

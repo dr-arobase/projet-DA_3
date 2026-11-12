@@ -33,6 +33,10 @@ export default function registerSockets(server) {
       const decoded = verifyToken(token);
       const account = await getAccountAuthInfo(decoded.id);
       if (!account?.is_active) throw new Error('Compte désactivé');
+      // Applique à Socket.IO la même révocation de session que l'API REST.
+      if (Number(decoded.session_version ?? 0) !== Number(account.session_version ?? 0)) {
+        throw new Error('Session révoquée');
+      }
       socket.user = {
         id: account.id,
         badge_number: account.badge_number,

@@ -43,6 +43,8 @@ CREATE TABLE app_user (
     role            user_role NOT NULL DEFAULT 'policier',
     grade           user_grade NOT NULL DEFAULT 'sergent_autres_fonctions',
     is_active       BOOLEAN NOT NULL DEFAULT TRUE,
+    -- Incrémentée à la déconnexion ou au changement de mot de passe pour révoquer les JWT existants.
+    session_version INTEGER NOT NULL DEFAULT 0,
     avatar_url      VARCHAR(500),
     created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
 );

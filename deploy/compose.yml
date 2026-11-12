@@ -4,6 +4,7 @@
 # à côté (voir .env.example).
 #
 #     cd deploy && docker compose up -d        puis ouvrir http://<machine>:8080
+# Pour revenir à une version validée, choisir son tag immuable sha-xxxxxxx dans TAG.
 
 name: crimetracker-prod
 
@@ -32,6 +33,9 @@ services:
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET manquant dans .env}
       SOCKET_ALLOWED_ORIGINS: ${SOCKET_ALLOWED_ORIGINS:?SOCKET_ALLOWED_ORIGINS manquant dans .env}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
+      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
+      GITHUB_CALLBACK_URL: ${GITHUB_CALLBACK_URL:-}
     volumes:
       # Les photos de profil survivent aux mises à jour de l'image
       - crimetracker-uploads:/app/serveur/src/uploads

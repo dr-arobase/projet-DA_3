@@ -44,6 +44,13 @@ describe('utils/jwt', () => {
 
     expect(() => verifyToken(forged)).toThrow();
   });
+
+  test('verifyToken rejette un jeton sans algorithme de signature', () => {
+    process.env.JWT_SECRET = 'test-secret';
+    const unsigned = jwt.sign({ id: 1 }, '', { algorithm: 'none' });
+
+    expect(() => verifyToken(unsigned)).toThrow();
+  });
 });
 
 describe('requireRole', () => {
