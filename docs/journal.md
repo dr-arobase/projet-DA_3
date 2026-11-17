@@ -73,6 +73,7 @@ Ce qui a avancé :
 •   Cadrage du sprint 2 et vérification des tickets à traiter pour la bêta.
 •   Répartition des tâches documentaires et fonctionnelles entre les membres.
 •   Vérification du backlog et de la cohérence avec le journal et les tickets.
+•   Massyle a fusionné le nettoyage du dépôt (PR #44 à #47 : routeur `dossier.js` jamais branché, `yamljs`, dossier `idée/`, dossier des photos de profil) et les écrans manquants : Alertes, Communiqués, Annuaire, Statistiques, Utilisateurs et 404 (PR #48), messagerie privée et carte des signalements (PR #49).
 Ce qui bloque :
 •   La documentation et les tickets ont été tenus à jour avec un léger retard après le sprint 1.
 Décisions prises :
@@ -98,7 +99,7 @@ Décisions prises :
 Présences : Massyle, Eric, Chrysler, Michael
 Tickets suivis : #10, #12, #16, #53, #54, #55, #62, #63, #64, #65, #66
 Ce qui a avancé :
-•   Massyle a poursuivi les fonctionnalités de l'annuaire, de la messagerie, des notifications et de la carte (tickets #53 à #66).
+•   Massyle : les tickets #50 et #53 à #66 avaient été livrés les 15 et 16 octobre (PR #51 à #72 : connexion GitHub, annuaire, messagerie et groupes, accents, notifications, carte), avec la vérification de bout en bout et l'audit du 15 octobre (#67, 61 tickets #73 à #133). Aucun commit de Massyle n'a été fait pendant ce bloc.
 •   Eric a repris la révocation des sessions lors de la désactivation d'un compte (ticket #16).
 •   Chrysler a travaillé sur la validation des alertes et des dossiers liés (ticket #12) ainsi que sur la création de comptes (ticket #10).
 •   Michael a vérifié la cohérence des parcours du sprint et préparé les corrections de l'interface et du temps réel.
@@ -116,7 +117,7 @@ Ce qui a avancé :
 •   Les correctifs de pagination, de validation des identifiants, des champs du registre et des erreurs exposées ont été intégrés.
 •   Eric a terminé le partage PostgreSQL des révocations de compte du ticket #16.
 •   Chrysler a finalisé les validations des alertes et des dossiers liés du ticket #12 et les contrôles de création de compte du ticket #10.
-•   Massyle a poursuivi la refactorisation des services de comptes et d'alertes et la stabilisation de la carte.
+•   Massyle : aucun commit pendant ce bloc d'après l'historique GitHub. L'intégration des services de comptes et d'alertes de Chrysler a été faite plus tard, le 29 octobre (PR #139).
 •   Michael a recensé les régressions restantes et préparé le lot de corrections de la PR #136.
 Ce qui bloque :
 •   Les corrections de sécurité, de validation et de pagination doivent encore être rejouées ensemble sur une installation propre.
@@ -133,6 +134,7 @@ Ce qui a avancé :
 •   Michael a corrigé les parcours temps réel et carte, le rafraîchissement du tableau de bord, les notifications, les profils et les accès de l'interface (PR #136).
 •   Les tickets #12 et #16 ont été vérifiés avec leurs corrections d'API et de révocation de session.
 •   La documentation de remise et les risques ont été révisés avant la dernière revue.
+•   Massyle a publié le frontend sur GitHub Pages (PR #134), puis l'a redirigé vers l'application en ligne (PR #135); il a déployé l'application sur une machine virtuelle Azure, en HTTPS, mise à jour automatiquement depuis les images de `main`.
 Ce qui bloque :
 •   La PR #136 doit encore passer la revue et la CI; le récit #11 doit être relié explicitement à la PR qui le livre.
 Décisions prises :
@@ -148,8 +150,11 @@ Ce qui a avancé :
 •   Les corrections du temps réel et de la carte, les parcours d'alertes, les profils, les pages de gestion et la documentation ont été remis.
 •   Le récit #11 a été fermé après vérification de la mise à jour temps réel du tableau de bord.
 •   L'équipe a préparé la remise et la rétrospective, avec un suivi des correctifs de sécurité de la PR #137.
+•   Massyle, le 29 octobre : intégration du travail de Chrysler (PR #139 : validations, permissions, services), clé JWT réelle retirée des `.env.example`, puis messagerie : non-lus sur le menu (PR #142), modifier pendant 15 minutes et supprimer (PR #145), fichiers, images, GIF et messages vocaux (PR #146), appels audio et vidéo (PR #147), nouvel affichage du fil et émojis (PR #148, #149, #152).
+•   Massyle, le 30 octobre : boutons d'appel (PR #153), fondations de la direction de design E (PR #155), puis réactions emoji, appels sur téléphone et vers un agent hors ligne, page Utilisateurs avec recherche et pagination, nouvelle page de connexion (PR #158). Il a aussi approuvé la PR #156 de Michael.
 Ce qui bloque :
 •   La PR #137 de sécurité reste à finaliser et à faire passer dans la CI avant sa remise définitive.
+•   Aucune des PR de Massyle du sprint 2 n'a été revue par un coéquipier, et l'étiquette `beta-v1` n'a pas été posée à l'échéance du 29 octobre.
 Décisions prises :
 •   La version remise est celle de `main` après fusion de la PR #136; toute correction supplémentaire passe par une PR dédiée.
 •   La rétrospective retient comme actions l'écriture du journal au fil des blocs, la traçabilité systématique des tickets et une vérification navigateur avant chaque fusion.
@@ -225,3 +230,101 @@ Décisions prises : Apposer le tag `alpha-v1` sur le dernier commit validé par 
 **Note — mardi 6 octobre 2026 (soir, avant la remise)**
 Fusion de la PR #38 (bilan du sprint, contributions et risques) **sans approbation d'un coéquipier** : aucun coéquipier n'était disponible pour la revoir avant l'échéance de minuit. La protection de `main` a été désactivée le temps de cette fusion seulement, puis réactivée aussitôt. C'est l'exception prévue par nos règles (« sauf urgence documentée dans le journal »); la PR reste ouverte aux commentaires de l'équipe après coup.
 Même chose pour la PR #41 (modèles d'issues et de PR, `CONTRIBUTING.md`, `.editorconfig`, ticket #24), reprise de la PR #34 sans ses suppressions devenues obsolètes : fusionnée sans revue pour la même raison, protection réactivée aussitôt.
+
+**Bloc de finition — lundi 2 novembre 2026**
+Présence : Michael
+Ce qui a avancé :
+•   Correction du comportement client des réponses 403 : seules les sessions absentes, invalides ou expirées renvoient à la connexion.
+•   Ajout des états de chargement et d'erreur de la messagerie et de la recherche de dossiers au fil de la frappe.
+•   Préparation des scénarios E2E, du script de démonstration et de la documentation du sprint 3.
+Ce qui bloque :
+•   La configuration TURN et la validation d'un appel sur réseau cellulaire nécessitent une infrastructure Azure et des identifiants hors dépôt.
+Décisions prises :
+•   Documenter explicitement les limites non vérifiables localement plutôt que de les présenter comme validées.
+
+**Bloc de finition — mardi 3 novembre 2026**
+Présence : Michael
+Tickets suivis : #88, #104, #112, #114
+Ce qui a avancé :
+•   Le tableau de bord distingue les activités de dossiers des diffusions et affiche le dernier communiqué d'information, sans remplacer celui-ci par une alerte urgente.
+•   Le compteur « Alertes du jour » utilise le total paginé de l'API avec un filtre de date, et les temps relatifs de l'activité sont recalculés toutes les 30 secondes.
+•   Les libellés de rôles, de grades, les abréviations et le formatage des dates sont centralisés dans `frontend/src/agents.js` et `frontend/src/registre.js`.
+•   Le README décrit la bêta, les fonctionnalités reportées et la variable obligatoire `JWT_SECRET`.
+Ce qui bloque :
+•   La configuration d'une approbation obligatoire sur `main` et la revue effective des anciennes PR sont des réglages et actions GitHub à effectuer par un administrateur et un coéquipier; elles ne peuvent pas être produites par une modification du dépôt.
+Décisions prises :
+•   Soumettre ces corrections dans une PR dédiée avec `Closes #88`, `Closes #104`, `Closes #112` et `Closes #114`, puis demander une revue concrète avant la fusion.
+
+**Bloc de finition — mercredi 4 novembre 2026**
+Présence : Michael
+Tickets suivis : #120
+Ce qui a avancé :
+•   Analyse du parcours de reconnexion temps réel et du comportement existant du bandeau de coupure.
+•   Identification des surfaces à resynchroniser après une reconnexion : alertes, conversation ouverte, contacts et groupes.
+Ce qui bloque :
+•   Le parcours complet sur le site en ligne et la coupure réseau réelle de 30 secondes nécessitent l'environnement déployé.
+Décisions prises :
+•   Conserver la récupération native de Socket.IO et compléter les données manquées par une relecture API.
+
+**Bloc de finition — mercredi 11 novembre 2026**
+Présence : Michael
+Tickets suivis : #120
+Ce qui a avancé :
+•   Renforcement de la reconnexion temps réel : le bandeau existant reste visible pendant la coupure et les données manquées sont relues après reconnexion.
+•   Les alertes manquées sont récupérées par l'API avec déduplication, et la messagerie recharge la conversation, les contacts et les groupes après une reconnexion.
+•   Validation du lint et du build frontend.
+Ce qui bloque :
+•   Le parcours complet sur le site en ligne et la coupure réseau réelle de 30 secondes nécessitent l'environnement déployé.
+Décisions prises :
+•   Conserver la récupération native de Socket.IO lorsqu'elle réussit et utiliser la relecture API comme filet de sécurité lorsqu'elle échoue ou dépasse sa fenêtre de 30 secondes.
+
+**Bloc du mercredi 11 novembre 2026 — Massyle (Product Owner)**
+Présence : Massyle (À COMPLÉTER : les autres présents)
+Tickets suivis : #17, #120, #193, #195, #196, #197, #202, #204, #205 à #223
+Ce qui a avancé :
+•   Vérification de chaque tâche du plan contre `main`, les PR et les tickets : les cases cochées sans que le travail soit dans `main` ont été décochées, celles qui étaient faites ont été cochées.
+•   PR #197 de Michael (expérience mobile, signalements sur la fiche, refus 403) : les trois corrections demandées à la revue du 4 novembre sont faites, la PR est revue par Eric et fusionnée; #195 et #196, incluses dans #197, sont fermées. Vérifié sur le site en ligne : registre et annuaire en cartes à 375 px, plus de texte sous 12 px.
+•   PR #204 de Michael (reconnexion temps réel, R1) fusionnée; #120 fermé.
+•   Tickets : 19 créés pour les tâches importantes qui n'en avaient pas, dont les récits R2 (#205), R6 (#206) et R3 (#207); #17, #112, #114, #174, #175, #177, #186 et #193 fermés, chacun avec sa preuve. Tous les tickets ouverts sont dans le Project avec un responsable et un état.
+•   Boîte à idées triée : chaque idée devient un ticket, attend « plus tard » ou est refusée avec sa raison.
+Ce qui bloque :
+•   Le compte 1 / 2 se connecte encore sur le site en ligne (#208) : à désactiver depuis la page Utilisateurs en ligne.
+•   Aucune sauvegarde de la base Azure (#184) ni relais TURN configuré (#188) : il faut une session sur le serveur.
+•   Le journal n'avait pas d'entrée d'Eric, de Chrysler ni de Massyle depuis le 30 octobre.
+Décisions prises :
+•   Une tâche n'est cochée que si son critère est vrai dans `main` : le travail dans une PR non fusionnée ne compte pas encore. Raison : c'est ce que l'enseignant regarde à l'étiquette.
+•   Chrysler commence par R2 et R6, qui ne se coupent jamais; les demandes du PO passent après les récits engagés (ordre écrit dans `04-sprints.md`).
+•   Chacun écrit son entrée de journal à la fin de chaque bloc, le jour même; Massyle vérifie chaque vendredi.
+
+**Bloc du vendredi 13 novembre 2026 (point de contrôle) — Chrysler**
+Présence : Chrysler 
+Tickets suivis : #84, #98, #187, #202, C35, C36, C39
+Ce qui a avancé :
+•   #187 et FC2 (PR #230) : un `PUT` sur un dossier ne modifie plus que les champs envoyés (avant, un corps partiel effaçait la description et les crimes); formulaire « Modifier le dossier » pour le superviseur et la direction, avec gestion du conflit 409 (état actuel affiché, brouillon gardé). Testé à deux navigateurs; 4 tests de routes, 1 test sur PostgreSQL, 5 tests d'interface.
+•   #202 (PR #228) : un policier peut diffuser une alerte; le communiqué reste réservé au superviseur et à la direction (403). Les alertes faites seulement de caractères invisibles sont refusées.
+•   PR #229 : le journal `TOTP_RESET` est maintenant attendu (`await`) avant la réponse; le test d'intégration de la double authentification échouait sur ma machine.
+•   C36 : section « Point de concurrence » dans `03-conception.md` (PR ouverte). C35 et C28 : ma ligne du sprint 3 et correction de celle du sprint 2 dans `05-equipe.md` (PR ouverte). C39 : explication écrite du registre et du verrouillage optimiste dans un ticket, à faire relire par Massyle.
+Ce qui bloque :
+•   Sur ma machine, le vérificateur avant push dépasse les délais des tests du frontend quand Docker tourne : contourné en arrêtant l'application et en lançant Vitest un fichier à la fois.
+Décisions prises et écarts :
+•   J'ai fusionné moi-même mes PR #228, #229 et #230 sans relecture préalable, ce qui est contraire à nos règles. J'ai demandé une relecture après coup; à partir de maintenant, j'attends l'approbation et je laisse le relecteur fusionner.
+•   La limite de 2 000 caractères (C41) est abandonnée : elle est remplacée par la décision du PO « sans limite » (#219, PR #226); ma PR correspondante est fermée.
+•   Je n'ai pas écrit d'entrée les 10 et 12 novembre. Travail de ces jours : revues des PR #170, #168, #169 et #163 à #167 (10 nov.); `criminal_id` non numérique → 400 sur les signalements, pour #84 (10 nov., PR en revue); réalignement de mon `main` local après la réécriture de l'historique sur GitHub (10 nov.); #202 (12 nov.).
+•   Prochaine priorité, selon l'ordre du PO du 11 novembre : les récits R2 (#205, deux écritures simultanées) et R6 (#206, présence fiable).
+
+
+**Bloc du samedi 14 novembre 2026 — Chrysler**
+Présence : Chrysler
+Tickets suivis : #84, #205, #206, #220
+Ce qui a avancé :
+•   #205 (R2, PR #235 fusionnée) : test d'intégration sur PostgreSQL de deux écritures simultanées sur le même dossier : une seule réussit (200), l'autre reçoit 409 avec l'état du gagnant; dix requêtes en même temps donnent un succès et neuf conflits; le perdant qui réessaie avec la version reçue réussit. La section « Point de concurrence » de `03-conception.md` pointe vers ce test (PR #232).
+•   #206 (R6, PR ouverte) : un agent compte pour une seule présence, quel que soit son nombre d'onglets; fermer un onglet parmi plusieurs ne le retire pas, fermer le dernier le retire tout de suite. Si la connexion tombe sans fermeture (navigateur planté, réseau perdu), il disparaît en 20 s au plus (ping 10 s + attente 5 s, au lieu de 45 s avec les réglages par défaut de Socket.IO). 5 nouveaux tests de sockets.
+•   #84, partie 2 (PR ouverte) : les filtres de `GET /api/alerts` mal formés (`severity` inconnue ou répétée, `since` qui n'est pas une date ou une date impossible) donnent 400 au lieu de 500. 15 nouveaux tests.
+•   #220, demande du PO C42 (PR ouverte) : l'auteur d'une alerte ou d'un communiqué, ou la direction, peut la modifier (mention « modifié le … par … ») et la retirer. Retirer = archiver : la diffusion quitte les listes, passe dans « Retirées » et peut être remise. Tout se voit en direct chez les autres agents et chaque action est inscrite au journal d'audit. Tests des refus (403, 404, 409), test sur PostgreSQL et tests d'interface.
+Ce qui bloque :
+•   Le vérificateur avant push échoue encore sur ma machine (délais des tests du frontend, `connexion.test.jsx`) quand Docker tourne : contourné en arrêtant `api` et `client` avant le push.
+•   La page « Archives » commune (#222) n'existe pas encore : en attendant, les diffusions retirées se consultent et se remettent depuis le bouton « Retirées » des pages Alertes et Communiqués. Eric peut utiliser `GET /api/alerts?archived=true` pour sa page.
+Décisions prises :
+•   Les PR de #84 partie 2 et de #220 touchent les mêmes fichiers d'alertes : la branche de #220 part de celle de #84, qui doit être fusionnée d'abord.
+•   J'attends l'approbation d'un coéquipier et je laisse le relecteur fusionner chacune de ces PR.
+•   Prochaine priorité : C37 (retirer le code mort du backend).

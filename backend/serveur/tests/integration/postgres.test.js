@@ -253,6 +253,7 @@ describeDb('Intégration PostgreSQL', () => {
 
     test('PUT par un superviseur met à jour le dossier', async () => {
       await pool.query("UPDATE app_user SET role = 'superviseur' WHERE id = $1", [userId]);
+<<<<<<< HEAD
       const res = await request(app)
         .put(`/api/criminals/${criminalId}`)
         .set('Authorization', bearer('superviseur'))
@@ -260,6 +261,43 @@ describeDb('Intégration PostgreSQL', () => {
 
       expect(res.status).toBe(200);
       expect(res.body.criminal).toMatchObject({ last_name: 'Modifié', updated_by: 'Test Jest' });
+=======
+      const { rows: [{ version }] } = await pool.query('SELECT version FROM criminal WHERE id = $1', [criminalId]);
+      const res = await request(app)
+        .put(`/api/criminals/${criminalId}`)
+        .set('Authorization', bearer('superviseur'))
+        .send({ first_name: 'Api', last_name: 'Modifié', description: 'Mis à jour', version });
+
+      expect(res.status).toBe(200);
+      expect(res.body.criminal).toMatchObject({ last_name: 'Modifié', updated_by: 'Test Jest', version: version + 1 });
+    });
+
+    // #187 : un corps partiel ne doit pas effacer les champs absents, sur une vraie base
+    test('PUT avec seulement le prénom et le nom garde la description', async () => {
+      const { rows: [avant] } = await pool.query('SELECT version, description FROM criminal WHERE id = $1', [criminalId]);
+      expect(avant.description).toBe('Mis à jour');
+
+      const res = await request(app)
+        .put(`/api/criminals/${criminalId}`)
+        .set('Authorization', bearer('superviseur'))
+        .send({ first_name: 'Api', last_name: 'Partiel', version: avant.version });
+
+      expect(res.status).toBe(200);
+      expect(res.body.criminal).toMatchObject({ last_name: 'Partiel', description: 'Mis à jour', version: avant.version + 1 });
+    });
+
+    // #98 : une version périmée ne doit rien écraser, sur une vraie base
+    test('PUT avec une version périmée : 409 et le dossier reste intact', async () => {
+      const { rows: [avant] } = await pool.query('SELECT version, last_name FROM criminal WHERE id = $1', [criminalId]);
+      const res = await request(app)
+        .put(`/api/criminals/${criminalId}`)
+        .set('Authorization', bearer('superviseur'))
+        .send({ first_name: 'Api', last_name: 'Écrasé', version: avant.version - 1 });
+
+      expect(res.status).toBe(409);
+      const { rows: [apres] } = await pool.query('SELECT version, last_name FROM criminal WHERE id = $1', [criminalId]);
+      expect(apres).toEqual(avant);
+>>>>>>> 1770934527a33a2e8cb7113b956426b615134b65
     });
 
     test('POST /api/sightings signale une observation', async () => {

@@ -123,7 +123,7 @@ erDiagram
 
 ### Notes sur le sprint 1
 - `USER.avatar_url` : ajouté pendant le sprint pour la photo de profil (page « Mon profil »). Chemin de l'image servie par l'API, ou `null` pour afficher les initiales. Comme `schema.sql` ne s'applique pas à une base existante, l'API ajoute la colonne au démarrage (`ALTER TABLE … ADD COLUMN IF NOT EXISTS`, voir décision 7).
-- `CRIMINAL.version` : **déjà exploité au sprint 1**, plus tôt que prévu. Un déclencheur PostgreSQL (`trg_bump_criminal_version`) l'incrémente à chaque `UPDATE`, et `PATCH /api/criminals/:id/status` exige la version affichée par le client : si elle a changé entre-temps, l'API répond `409` avec l'état actuel du dossier. Il reste au frontend à afficher ce conflit (récit #13).
+- `CRIMINAL.version` : **déjà exploité au sprint 1**, plus tôt que prévu. Un déclencheur PostgreSQL (`trg_bump_criminal_version`) l'incrémente à chaque `UPDATE`, et `PATCH /api/criminals/:id/status` exige la version affichée par le client : si elle a changé entre-temps, l'API répond `409` avec l'état actuel du dossier. Le frontend affiche ce conflit (récit #13) ; voir « Point de concurrence » plus bas.
 - `CRIMINAL.crimes` : stocké en texte libre pour le sprint 1 ; normalisé en table séparée si besoin au sprint 2.
 - `CRIMINAL.status` : les valeurs de l'énumération sont sans accents (`recherche`, `capture`, `libere`), pour éviter les problèmes d'encodage entre la base, l'API et le frontend. Les libellés accentués sont ajoutés à l'affichage.
 - `SIGHTING` et `ALERT` : leurs routes existaient dès le sprint 1; leurs écrans (Carte, Alertes, Communiqués) ont été ajoutés au début du sprint 2.
@@ -132,8 +132,12 @@ erDiagram
 - `MESSAGE_GROUP` et `MESSAGE_GROUP_MEMBER` (sprint 2, #55) : groupes de discussion. Un message va **soit** à un agent (`recipient_id`), **soit** à un groupe (`group_id`); la contrainte `message_destination` l'impose. Pour un groupe, « lu » se suit par membre : les messages arrivés après son `last_read_at` sont non lus. `created_by` est celui qui gère les membres; s'il quitte, le membre le plus ancien prend la relève, et un groupe sans membre est supprimé avec ses messages.
 - `USER.github_id` (sprint 2) : identifiant numérique du compte GitHub lié, `null` pour un compte à mot de passe. `password_hash` devient facultatif : un compte créé par GitHub n'a pas de mot de passe, ne peut pas se connecter par matricule et ne peut pas changer de mot de passe. Son matricule est `GH-<github_id>` (voir décision 10).
 - `CRIMINAL.last_known_address`, `latitude` et `longitude` (sprint 2, #64) : dernière adresse connue, convertie en position par le serveur pour la placer sur la carte (décision 11). Une adresse introuvable est gardée sans position.
+- `MESSAGE.edited_at` et `deleted_at` (sprint 2, #143, #144) : un message modifié garde sa date de modification; un message supprimé garde sa ligne (l'ordre du fil ne change pas) mais perd son texte et sa pièce jointe.
+- `MESSAGE.attachment_path`, `attachment_name`, `attachment_type`, `attachment_size`, `attachment_kind` (sprint 2, #57, #59) : pièce jointe d'un message (`image`, `audio` ou `file`). Le fichier est sur le disque de l'API (`uploads/messages`, nom tiré au hasard); `attachment_path` n'est jamais renvoyé au navigateur (décision 12).
+- `MESSAGE.kind` (sprint 2) : `null` pour un message écrit par un agent; `appel-manque-audio` ou `appel-manque-video` pour un appel manqué laissé par le serveur (décision 14). Un tel message se supprime mais ne se modifie pas.
+- `MESSAGE_REACTION` (sprint 2) : réaction emoji d'un agent à un message. Clé primaire `(message_id, user_id)` : une seule réaction par agent et par message (décision 15).
 - Les colonnes et tables ajoutées après la création de la base sont dans `database/migrations.sql`, exécuté à chaque démarrage (voir décision 7).
-- `AUDIT_LOG` : les actions `CRIMINAL_REMOVED`, `ALERT_ISSUED`, `USER_DEACTIVATED`, `USER_REACTIVATED` et `USER_PROMOTED` y sont déjà enregistrées, avec leur auteur, leur cible et la date. La route de consultation existe (`direction`); l'écran n'est pas encore fait.
+- `AUDIT_LOG` : y sont enregistrées, avec leur auteur, leur cible et la date, les actions `USER_CREATED`, `USER_DEACTIVATED`, `USER_REACTIVATED`, `USER_PROMOTED`, `CRIMINAL_CREATED`, `CRIMINAL_STATUS_CHANGED`, `CRIMINAL_ADDRESS_CHANGED`, `CRIMINAL_REMOVED`, `ALERT_ISSUED` et `LOGIN_FAILED` (#100). Une connexion ratée n'a pas d'auteur connu : `actor_id` et `target_id` peuvent donc être vides; le matricule tenté et l'adresse IP sont dans `details`. La route de consultation existe (`direction`); l'écran n'est pas encore fait.
 - Contraintes de rôle : `policier` est associé au grade « sergent autres fonctions », `superviseur` aux grades de sergent gestionnaire à inspecteur-chef et `direction` aux grades de directeur général adjoint ou directeur général. Une promotion valide le grade avant de modifier le rôle.
 
 ---
@@ -179,15 +183,18 @@ Toutes les routes sauf `POST /api/auth/login` et les deux routes `/api/auth/gith
 | `GET` | `/api/criminals/:id` | Détail d'un dossier | `policier` |
 | `POST` | `/api/criminals` | Créer un dossier | `policier` |
 | `PATCH` | `/api/criminals/:id/status` | Changer le statut, avec la `version` affichée (409 si conflit) | `policier` |
-| `PUT` | `/api/criminals/:id` | Modifier un dossier | `superviseur` |
+| `PUT` | `/api/criminals/:id` | Modifier un dossier, avec la `version` lue (409 si conflit) ; seuls les champs envoyés changent (#187) | `superviseur` |
 | `DELETE` | `/api/criminals/:id` | Retirer un dossier (journal d'audit) | `superviseur` |
 | `PATCH` | `/api/criminals/:id/address` | Changer la dernière adresse connue (vide pour l'effacer); le serveur la place sur la carte | `policier` |
 | `GET` | `/api/geocode?q=` | Position d'une adresse écrite (`404` introuvable, `503` service indisponible) | `policier` |
 | `POST` | `/api/sightings` | Signaler une observation | `policier` |
 | `GET` | `/api/sightings?criminal_id=` | Historique des signalements d'un dossier | `superviseur` |
 | `GET` | `/api/sightings/recent?limit=` | Derniers signalements, tous dossiers, avec leur position (carte; 500 au plus) | `policier` |
-| `POST` | `/api/alerts` | Diffuser une alerte (enregistrée puis diffusée par Socket.IO) | `superviseur` |
-| `GET` | `/api/alerts` | Liste des alertes | `policier` |
+| `POST` | `/api/alerts` | Diffuser une alerte (`urgent`) ou un communiqué (`info`), enregistré puis diffusé par Socket.IO | alerte : `policier`; communiqué : `superviseur` (403 pour un policier, #202) |
+| `GET` | `/api/alerts` | Liste des alertes en cours (filtres `severity`, `since`; `archived=true` : les diffusions retirées, #220) | `policier` |
+| `PATCH` | `/api/alerts/:id` | Modifier le texte d'une alerte ou d'un communiqué : mention « modifié le … par … » (#220) | l'auteur ou `direction` (403 sinon) |
+| `POST` | `/api/alerts/:id/archive` | Retirer une diffusion = l'archiver (aucun `DELETE`) : elle quitte les listes (#220) | l'auteur ou `direction` (403 sinon) |
+| `POST` | `/api/alerts/:id/restore` | Remettre une diffusion retirée dans les listes (#220) | l'auteur ou `direction` (403 sinon) |
 | `GET` | `/api/users` | Liste des comptes | `superviseur` |
 | `GET` | `/api/users/:id` | Détail d'un compte | `superviseur` |
 | `POST` | `/api/users` | Créer un compte policier (un superviseur) ou tout type de compte (direction) | `superviseur` (direction pour les rôles superviseur et direction) |
@@ -204,6 +211,12 @@ Toutes les routes sauf `POST /api/auth/login` et les deux routes `/api/auth/gith
 | `POST` | `/api/messages/groups/:groupId/messages` | Écrire dans le groupe | Membre du groupe |
 | `POST` | `/api/messages/groups/:groupId/members` | Ajouter des membres | Créateur du groupe |
 | `DELETE` | `/api/messages/groups/:groupId/members/:userId` | Retirer un membre (créateur), ou quitter (soi-même) | Créateur, ou soi-même |
+| `GET` | `/api/messages/unread` | Nombre de messages non lus, privés et de groupe `{ total }` (#141) | `policier` |
+| `PATCH` | `/api/messages/:messageId` | Modifier son message `{ body }`, pendant 15 minutes; refusé pour un appel manqué (#143) | Expéditeur |
+| `DELETE` | `/api/messages/:messageId` | Supprimer son message (#144) | Expéditeur |
+| `POST` | `/api/messages/attachments?recipient_id=` ou `?group_id=` | Envoyer un fichier, une image, un GIF ou un message vocal, en corps brut (10 Mo au plus) (#57, #59) | Participant |
+| `GET` | `/api/messages/:messageId/attachment` | Lire la pièce jointe d'un message | Participant de la conversation ou membre du groupe |
+| `POST` | `/api/messages/:messageId/reactions` | Réagir avec une emoji `{ emoji }`; la même emoji retire la réaction, une autre la remplace | Participant de la conversation ou membre du groupe |
 | `GET` | `/api/uploads/avatars/:fichier` | Photos de profil (réservées aux agents connectés) | Connecté |
 
 La recherche **par nom** du récit #9 a été ajoutée à la fin du sprint (`q`). Les caractères `%` et `_` tapés par l'agent sont cherchés tels quels, pas comme des jokers SQL.
@@ -227,12 +240,21 @@ La connexion Socket.IO est authentifiée par le même jeton que l'API (cookie de
 | Serveur → clients | `criminal:updated` | le dossier complet, avec sa nouvelle `version` | `PATCH …/status` ou `PUT /api/criminals/:id` |
 | Serveur → clients | `criminal:removed` | `{ id }` | `DELETE /api/criminals/:id` |
 | Serveur → clients | `alert:broadcast` | l'alerte enregistrée (`id, message, severity, issued_by, created_at…`) et `issued_by_id`; chaque agent, sauf l'émetteur, en reçoit une notification sur n'importe quelle page (#63) | `POST /api/alerts` |
+| Serveur → clients | `alert:updated` | l'alerte modifiée; chaque agent la remplace sur place (liste, notification) (#220) | `PATCH /api/alerts/:id` |
+| Serveur → clients | `alert:archived` | l'alerte retirée; elle quitte les listes et passe dans « Retirées » (#220) | `POST /api/alerts/:id/archive` |
+| Serveur → clients | `alert:restored` | l'alerte remise; elle revient à sa place, sans nouvelle notification (#220) | `POST /api/alerts/:id/restore` |
 | Serveur → clients | `presence:update` | liste des connexions : `[{ id, badge_number, role, grade }]` | Connexion ou déconnexion d'un agent |
 | Serveur → clients | `sighting:added` | le signalement, avec le nom du dossier et la position | `POST /api/sightings` |
 | Serveur → **deux agents** | `message:new` | le message enregistré | `POST /api/messages` (au destinataire et aux autres onglets de l'expéditeur) |
 | Serveur → **membres d'un groupe** | `group:message` | le message, avec le nom de l'expéditeur | `POST /api/messages/groups/:groupId/messages` |
 | Serveur → **membres d'un groupe** | `group:updated` | `{ group_id }` | Création, ajout ou retrait de membres (anciens membres compris) |
 | Serveur → **un agent** | `message:read` | `{ by }` : l'agent qui vient de lire | `GET /api/messages/:userId` (à l'expéditeur des messages lus) |
+| Serveur → **un agent** | `messages:lus` | `{}` | Lecture d'une conversation ou d'un groupe : ses autres onglets remettent la pastille de non-lus à jour (#141) |
+| Serveur → **participants** | `message:updated`, `message:deleted` | le message modifié ou supprimé | `PATCH` et `DELETE /api/messages/:messageId` |
+| Serveur → **participants** | `message:reactions` | `{ id, reactions: [{ emoji, user_ids }] }` | `POST /api/messages/:messageId/reactions` |
+| Client → serveur → **un agent** | `call:invite` → `call:incoming` | `{ to, callId, video }` ; réponse `{ ok, horsLigne }` | Un agent en appelle un autre (#56) ; hors ligne, l'appel lui parvient s'il se connecte pendant la sonnerie |
+| Client → serveur → **un agent** | `call:accept`, `call:refuse`, `call:end`, `call:signal` | `{ to, callId }`, et pour `call:signal` l'offre, la réponse ou un candidat ICE | Signalisation WebRTC, relayée telle quelle entre les deux agents (décision 14) |
+| Serveur → **un agent** | `call:handled` | `{ callId }` | L'appel a été pris ou refusé dans un autre onglet du même agent |
 
 Chaque agent rejoint à la connexion une salle privée (`agent:<id>`), commune à tous ses onglets : les messages privés passent par cette salle et ne sont jamais diffusés aux autres agents.
 
@@ -252,6 +274,50 @@ Les maquettes se trouvent dans le dossier [`maquettes/`](maquettes/).
 | `CrimeTracker-mobile-ajout-personne-recherchee.pdf` | Ajout d'un dossier de personne recherchée |
 | `CrimeTracker-mobile-alertes-temps-reel.pdf` | Alertes et communiqués diffusés en temps réel |
 | `CrimeTracker-mobile-gestion-utilisateurs.pdf` | Gestion des utilisateurs et activation des comptes |
+
+---
+
+## Point de concurrence : deux agents modifient le même dossier
+
+### Quoi
+Deux agents ouvrent la même fiche et la changent presque en même temps : l'un passe le statut à « capturé » pendant que l'autre corrige la description, ou deux superviseurs modifient le dossier chacun de leur côté. Sans protection, le second enregistrement écraserait le premier sans que personne le sache (« le dernier écrit gagne »). Le choix du verrouillage optimiste est expliqué dans la décision 2.
+
+### Comment
+1. **Une version par dossier.** La table `criminal` a une colonne `version`. Le déclencheur PostgreSQL `trg_bump_criminal_version` (fonction `bump_criminal_version`, `schema.sql`) l'augmente de 1 à **chaque** `UPDATE`, quelle que soit la route qui modifie le dossier.
+2. **Le client renvoie la version qu'il a lue.** `PATCH /api/criminals/:id/status` et `PUT /api/criminals/:id` exigent le champ `version` (400 s'il manque ou n'est pas un entier positif).
+3. **Le serveur n'écrit que si rien n'a changé.** La requête est `UPDATE criminal SET … WHERE id = $id AND version = $version`. Si un autre agent a enregistré entre-temps, la version ne correspond plus : aucune ligne n'est modifiée, rien n'est écrasé.
+4. **Réponse 409 avec l'état actuel.** Le service relit le dossier et répond `409` (« Conflit de version ») avec le dossier tel qu'il est maintenant en base (`criminal` dans le corps). Le contrôle et l'écriture sont une seule requête SQL : deux demandes simultanées ne peuvent pas réussir toutes les deux.
+5. **Seuls les champs envoyés sont modifiés** (#187) : un `PUT` partiel n'efface plus les autres champs.
+
+```mermaid
+sequenceDiagram
+    participant A as Agent A (version 3)
+    participant B as Agent B (version 3)
+    participant API as API
+    participant DB as PostgreSQL
+    B->>API: PUT /api/criminals/1 { …, version: 3 }
+    API->>DB: UPDATE … WHERE id = 1 AND version = 3
+    DB-->>API: 1 ligne (le déclencheur passe la version à 4)
+    API-->>B: 200, dossier version 4 (+ criminal:updated à tous)
+    A->>API: PUT /api/criminals/1 { …, version: 3 }
+    API->>DB: UPDATE … WHERE id = 1 AND version = 3
+    DB-->>API: 0 ligne (la version est 4)
+    API-->>A: 409, dossier actuel (version 4)
+```
+
+### Ce que voit l'agent qui perd
+- **Changement de statut** (fiche du dossier) : un message rouge dit que le dossier a été modifié entre-temps, par qui, et quel est son statut actuel ; la fiche affiche l'état réel, son changement n'est pas appliqué.
+- **Modification complète** (« Modifier le dossier », superviseur et direction) : la fiche affiche aussitôt les informations actuelles, un message dit qui a modifié et que ses changements n'ont pas été appliqués ; son **brouillon reste dans le formulaire** pour qu'il le vérifie et réessaie. Le formulaire envoie la version lue **à son ouverture** : comme la fiche se met à jour en direct (`criminal:updated`), envoyer la version affichée au moment du clic écraserait sans conflit le travail de l'autre agent.
+- Dans les deux cas, la fiche de chaque agent connecté se met à jour en temps réel dès qu'un enregistrement réussit.
+
+### Limite connue
+`PATCH /api/criminals/:id/address` n'exige pas encore la version : deux changements d'adresse simultanés se remplacent (le dernier gagne). Comme le déclencheur augmente quand même la version, un changement d'adresse fait bien échouer (409) un changement de statut ou une modification lancés en parallèle. Relevé dans la revue de #70.
+
+### Tests
+- Routes, base simulée : `backend/serveur/tests/routes/criminals.routes.test.js` (« 400 sans version », « 409 si quelqu'un a modifié le dossier entre-temps : rien n'est écrasé », tests #187).
+- Vraie base PostgreSQL : `backend/serveur/tests/integration/postgres.test.js` (« PUT avec une version périmée : 409 et le dossier reste intact », version périmée sur le changement de statut).
+- Interface : `frontend/src/tests/modifierDossier.test.jsx` (409 : état actuel affiché et brouillon gardé ; version lue à l'ouverture).
+- Deux écritures **simultanées** sur le même dossier, vraie base (récit R2, #205) : `backend/serveur/tests/integration/concurrence.test.js` (deux changements de statut, dix en même temps, deux modifications complètes, statut contre modification, nouvel essai du perdant).
 
 ---
 
@@ -364,7 +430,7 @@ Les maquettes se trouvent dans le dossier [`maquettes/`](maquettes/).
 
 **Raison** : le navigateur ne voit qu'une seule origine (`localhost:8080`) en production. L'API n'autorise pas les connexions Socket.IO venant de sites inconnus; seul le port de nginx est publié et la base n'est pas joignable directement depuis l'extérieur.
 
-**En-têtes HTTP** : Express applique les en-têtes Helmet (dont `nosniff`, `frameguard` et `Referrer-Policy`); nginx ajoute également `nosniff`, `X-Frame-Options`, `Referrer-Policy` et `Permissions-Policy` aux pages et ressources statiques. HSTS n'est pas activé tant que le serveur ne termine pas lui-même le HTTPS.
+**En-têtes HTTP** : Express applique les en-têtes Helmet (dont `nosniff`, `frameguard` et `Referrer-Policy`); nginx ajoute également `nosniff`, `X-Frame-Options`, `Referrer-Policy` et `Permissions-Policy` aux pages et ressources statiques. `Permissions-Policy` permet la caméra, le micro et la position **au site lui-même seulement** (`camera=(self), microphone=(self), geolocation=(self)`) : la valeur `()` les interdisait aussi à CrimeTracker et bloquait les appels et les messages vocaux. HSTS n'est pas activé tant que le serveur ne termine pas lui-même le HTTPS.
 
 **Prix de ce choix** : un conteneur de plus, et une configuration nginx à maintenir (notamment les en-têtes `Upgrade` pour les WebSockets).
 
@@ -468,3 +534,115 @@ Les maquettes se trouvent dans le dossier [`maquettes/`](maquettes/).
 - L'API doit pouvoir joindre Internet.
 - Si Nominatim ne répond pas, le dossier est enregistré **sans** position. Le formulaire de signalement propose alors de cliquer sur la carte.
 - Une requête par seconde suffit pour une équipe, mais pas pour un import massif de dossiers.
+
+---
+
+### Décision 12 — Pièces jointes en corps brut, type vérifié par le contenu, lecture réservée aux participants
+
+**Question** : comment envoyer une image, un GIF, un PDF ou un message vocal dans la messagerie (#57, #59) sans ouvrir une faille ?
+
+**Options envisagées** : un formulaire `multipart/form-data` (bibliothèque multer); le fichier en corps brut, comme la photo de profil (décision 9); un service de stockage externe.
+
+**Choix retenu** : le fichier est envoyé en corps brut (`POST /api/messages/attachments`, 10 Mo au plus). Le serveur vérifie sa **signature** (les premiers octets), pas seulement le type annoncé : JPEG, PNG, WebP, GIF, PDF, WebM, Ogg, MP4 audio et MP3. Il l'enregistre sous un nom tiré au hasard dans `uploads/messages`, hors du dossier public. `GET /api/messages/:messageId/attachment` ne le sert qu'aux deux agents de la conversation ou aux membres du groupe.
+
+**Raison** : même méthode que la photo de profil, déjà testée; un fichier renommé en `.png` mais qui est un exécutable est refusé (`415`); une adresse de fichier copiée ne donne rien à un autre agent (`403`).
+
+**Prix de ce choix** : un fichier par envoi; nginx doit accepter 11 Mo sur `/api/` (`client_max_body_size`); les fichiers restent sur le disque de l'API (volume Docker), sans copie de sauvegarde.
+
+### Décision 13 — Modifier un message pendant 15 minutes, le supprimer sans le faire disparaître du fil
+
+**Question** : comment permettre de corriger ou de retirer un message (#143, #144) sans qu'un agent réécrive l'historique ?
+
+**Choix retenu** : seul l'expéditeur modifie son message, pendant 15 minutes; la condition est **dans la requête SQL** (`created_at > now() - 15 minutes`), pas seulement dans le contrôleur. La suppression est « douce » : la ligne reste, son texte et sa pièce jointe sont effacés, le fil affiche « Message supprimé ». Les autres participants reçoivent `message:updated` ou `message:deleted`.
+
+**Raison** : le délai vérifié au moment d'écrire évite une course entre la vérification et l'écriture; garder la ligne garde l'ordre du fil et les réponses compréhensibles.
+
+**Prix de ce choix** : l'ancien texte n'est pas conservé (pas d'historique des versions); une pièce jointe ne se modifie pas, elle se supprime et se renvoie.
+
+### Décision 14 — Appels audio et vidéo en WebRTC, le serveur ne relaie que la signalisation
+
+**Question** : comment permettre à deux agents de se parler ou de se voir (#56) ?
+
+**Options envisagées** : un service d'appel externe (Twilio, Jitsi); faire passer le son et l'image par le serveur; WebRTC pair à pair, avec Socket.IO pour la signalisation.
+
+**Choix retenu** : WebRTC pair à pair. Le serveur relaie seulement `call:invite`, `call:accept`, `call:refuse`, `call:end` et `call:signal` entre les deux agents, après avoir validé chaque message (taille de l'offre, format du candidat ICE). Un serveur STUN public trouve l'adresse de chaque navigateur. Sur téléphone, l'appel vidéo passe en plein écran, avec le choix entre la caméra avant et la caméra arrière.
+
+Appeler un agent **hors ligne** : l'invitation attend 30 secondes; s'il se connecte pendant ce temps, l'appel sonne chez lui. Un appel qui finit sans réponse laisse un message « Appel manqué » (`message.kind`) dans la conversation privée, compté dans les non-lus. Un agent ne peut avoir qu'une invitation à la fois vers le même collègue, pour éviter une rafale d'appels manqués.
+
+**Raison** : aucun compte ni clé externe; le son et l'image ne passent pas par le serveur et ne sont pas enregistrés; la signalisation réutilise la connexion Socket.IO authentifiée.
+
+**Prix de ce choix** :
+- Le navigateur n'accorde le micro et la caméra qu'en **HTTPS** (ou sur `localhost`) : sur un téléphone ouvert par `http://192.168.x.x`, l'appel est impossible et l'application le dit.
+- L'en-tête `Permissions-Policy` doit permettre le micro et la caméra au site (décision 6).
+- Sans serveur TURN, deux réseaux très fermés (pare-feu d'entreprise, certains réseaux mobiles) peuvent empêcher l'appel.
+- Les invitations en attente sont gardées en mémoire : un redémarrage du serveur les oublie.
+
+### Décision 15 — Réactions emoji : une par agent et par message
+
+**Question** : comment réagir à un message sans écrire de réponse ?
+
+**Choix retenu** : une table `message_reaction` dont la clé primaire est `(message_id, user_id)`. Comme dans Messenger, toucher une autre emoji remplace la sienne, retoucher la même la retire. Le serveur n'accepte qu'une emoji (pas de texte), et seulement d'un participant de la conversation ou d'un membre du groupe. Les réactions arrivent avec chaque message (`reactions: [{ emoji, user_ids }]`) et en direct (`message:reactions`).
+
+**Raison** : la clé primaire garantit la règle « une par agent » sans code de vérification; les réactions se relisent avec le fil, sans requête de plus.
+
+**Prix de ce choix** : on ne peut pas mettre deux emoji différentes sur le même message.
+
+### Décision 16 — Mise en ligne : machine virtuelle Azure mise à jour depuis les images de la CI
+
+**Question** : comment rendre la bêta accessible en ligne, avec la même version que `main` ?
+
+**Options envisagées** : GitHub Pages seul (frontend sans serveur, donc sans API ni temps réel); un hébergeur de conteneurs payant; une machine virtuelle Azure.
+
+**Choix retenu** : une machine virtuelle Azure (Ubuntu) fait tourner `deploy/compose.yml` avec les images publiées par la CI sur GHCR. Caddy fournit le HTTPS (certificat automatique) devant nginx. Toutes les 5 minutes, une tâche `cron` récupère les nouvelles images et redémarre les conteneurs qui ont changé. GitHub Pages redirige vers cette adresse.
+
+**Raison** : la même image que celle testée par la CI; le HTTPS est nécessaire pour la connexion GitHub et pour les appels (décision 14); rien à faire à la main après une fusion dans `main`.
+
+**Prix de ce choix** : la base de données en ligne est distincte de la base locale de chaque membre; une mise à jour coupe le service quelques secondes pendant le redémarrage; les secrets (`.env`) sont copiés sur la machine à la main.
+
+### Décision 17 — Direction de design E : menu par usage, barre du bas sur téléphone
+
+**Question** : comment rendre l'interface plus claire sur ordinateur et utilisable sur téléphone, sur le terrain ?
+
+**Choix retenu** : parmi les directions proposées, l'équipe a choisi la direction E. Le menu latéral range les pages par usage (Terrain, Communication, Gestion), se réduit à une colonne d'icônes et montre l'état du temps réel. Sous 860 px, il est remplacé par une barre de 5 boutons en bas de l'écran (Accueil, Registre, Carte, Messages, Plus). Les titres utilisent Barlow Condensed, le texte Inter, les matricules JetBrains Mono. Les animations sont courtes et coupées si le système demande moins de mouvement.
+
+**Raison** : sur le terrain, un agent utilise surtout son téléphone d'une main; les quatre destinations les plus utilisées restent à portée du pouce. La simulation de 100 agents a montré que le contenu dépassait de l'écran sur téléphone.
+
+**Prix de ce choix** : chaque page doit être reprise pour suivre la direction E; ce travail continue au sprint 3.
+
+### Décision 18 — Compte rapide de l'équipe : gardé pour la démonstration, jamais créé en production
+
+**Question** : le compte « matricule `1`, mot de passe `2` » a le rôle Direction. Il était recréé à chaque démarrage de l'API, y compris sur le serveur en ligne (#73, #86). Le garder ou le retirer ?
+
+**Choix retenu** (Massyle, Product Owner, 3 novembre) : le garder pour la démonstration et les tests en local, et ne plus jamais le créer en production. Le réglage `COMPTE_EQUIPE` en décide : absent ou `true` en local (`compose.yml`), `false` dans `deploy/compose.yml`. En production, l'API ne l'ajoute plus au démarrage, et dans une base neuve elle le désactive juste après les données de départ.
+
+**Raison** : un compte de direction au mot de passe public donne tous les droits à n'importe qui sur un site en ligne. En local, il fait gagner du temps à toute l'équipe et sert aux démonstrations.
+
+**Prix de ce choix** : sur la machine Azure, le compte existe déjà dans la base (créé avant cette décision). Il reste actif tant qu'il sert à la démonstration, puis il est désactivé depuis la page Utilisateurs après la remise du 3 décembre. Les comptes de démonstration par rôle (`Alpha2026!`) ne changent pas.
+
+
+### Décision 19 — Double authentification par application, facultative pour tous les comptes
+
+**Question** : protéger la connexion par un deuxième facteur ? Pour quels comptes, et l'imposer ou non ?
+
+**Choix retenu** (Massyle, Product Owner, 11 novembre) : une double authentification par application (TOTP, RFC 6238), comme Google Authenticator ou Microsoft Authenticator, **proposée à tous les comptes**, ceux avec mot de passe comme ceux qui se connectent par GitHub. Elle reste **facultative** : chacun l'active dans « Mon profil ».
+
+- **Activation** : un code QR (adresse `otpauth://`) et une clé manuelle, puis un premier code à 6 chiffres. L'agent reçoit 10 codes de secours, montrés une seule fois.
+- **Connexion** : quand elle est active, le mot de passe (ou GitHub) ne crée pas de session. Le serveur pose un cookie httpOnly de deuxième étape, valable 5 minutes et signé avec une autre clé que les sessions; la session n'est posée qu'après un bon code (`POST /api/auth/login/code`).
+- **Stockage** : le secret est chiffré en base (AES-256-GCM, clé dérivée de `TOTP_KEY` ou, à défaut, de `JWT_SECRET`); les codes de secours sont hachés (bcrypt). Rien n'est lisible en clair dans la base.
+- **Protections** : un code ne sert qu'une fois (dernier pas de 30 secondes gardé en base); 5 mauvais codes bloquent le compte 15 minutes; la limite de 5 échecs par adresse IP (#89) s'applique aussi aux codes.
+- **Perte du téléphone** : un code de secours, ou la direction réinitialise la double authentification de l'agent (`POST /api/users/:id/2fa/reinitialiser`), jamais la sienne. Activation, désactivation, réinitialisation, code de secours utilisé et code raté sont inscrits au journal d'audit.
+
+**Raison** : un compte de policier donne accès au registre des personnes recherchées; un mot de passe volé ne doit pas suffire. L'algorithme est écrit avec le module `crypto` de Node, sans dépendance, et vérifié sur les valeurs de référence de la RFC 6238.
+
+**Prix de ce choix** : facultative, elle ne protège que les comptes qui l'activent. L'imposer à la direction rendrait inutilisables les comptes de démonstration que l'enseignant doit pouvoir parcourir. Changer `JWT_SECRET` sans définir `TOTP_KEY` rend les secrets illisibles : il faut alors réinitialiser la double authentification des comptes concernés.
+
+## Traçabilité des décisions mises en œuvre par Michael — sprint 2
+
+Les choix techniques liés au temps réel et à la carte ont été corrigés et validés dans les commits suivants :
+
+| Commit | Date | Mise en œuvre documentée |
+|---|---|---|
+| [`74f6955`](https://github.com/dr-arobase/projet-DA_3/commit/74f6955) | 28 octobre 2026 | Correction de la propagation des événements temps réel, du rafraîchissement, des notifications et du parcours de carte |
+| [`3126b96`](https://github.com/dr-arobase/projet-DA_3/commit/3126b96) | 28 octobre 2026 | Intégration des corrections du sprint 2 et rattachement au récit #11 |
+
+Ces changements appliquent les décisions 3, 4, 6 et 11 : Socket.IO pour les événements, React + Vite côté client, une origine nginx en production et géocodage côté serveur. La fonctionnalité est livrée par la [PR #136](https://github.com/dr-arobase/projet-DA_3/pull/136), ensuite revue et fusionnée.

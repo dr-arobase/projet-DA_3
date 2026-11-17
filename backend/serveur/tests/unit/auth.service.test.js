@@ -88,6 +88,10 @@ describe('loginUser', () => {
       role: 'superviseur',
       grade: 'lieutenant',
       avatar_url: null,
+<<<<<<< HEAD
+=======
+      totp_active: false,
+>>>>>>> 1770934527a33a2e8cb7113b956426b615134b65
     });
     expect(result.user).not.toHaveProperty('password_hash');
     expect(jwt.decode(result.token)).not.toHaveProperty('password_hash');

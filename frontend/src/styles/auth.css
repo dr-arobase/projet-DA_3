@@ -20,13 +20,13 @@
   color: #fff;
 }
 
-/* Écusson en filigrane, très discret, calé en bas à droite */
+/* Écusson en filigrane, très discret, en bas à droite, entièrement visible (plus coupé par le bas de l'écran) */
 .auth-vitrine::before {
   content: '';
   position: absolute;
   z-index: -1;
-  right: -8%;
-  bottom: -10%;
+  right: -4%;
+  bottom: 8%;
   width: min(62%, 520px);
   aspect-ratio: 613 / 638;
   background: url('../assets/badge-police.png') center / contain no-repeat;
@@ -123,7 +123,7 @@
 
 .auth-options { display: flex; align-items: center; margin: -4px 0 22px; font-size: 14px; }
 
-.case { display: flex; align-items: center; gap: 8px; color: var(--texte); cursor: pointer; }
+.case { display: flex; align-items: center; gap: 8px; min-height: 44px; color: var(--texte); cursor: pointer; }
 .case input { width: 18px; height: 18px; margin: 0; accent-color: var(--marine-700); }
 
 .bouton-principal {
@@ -185,6 +185,23 @@
 }
 
 .auth-mention { margin-top: 20px; color: var(--texte-doux); font-size: 13px; text-align: center; }
+
+/* Deuxième étape (double authentification) */
+.auth-indice { margin: 8px 0 18px; color: var(--texte-doux); font-size: 13px; }
+.bouton-lien {
+  display: block;
+  min-height: 40px;
+  margin: 12px auto 0;
+  padding: 8px 12px;
+  border: 0;
+  background: none;
+  color: var(--marine-600);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.bouton-lien:hover { text-decoration: underline; }
 
 .auth-formulaire button:focus-visible, .auth-formulaire a:focus-visible, .case input:focus-visible {
   outline: 2px solid var(--marine-600);

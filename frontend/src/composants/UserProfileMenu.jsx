@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from './AuthContext.js';
+<<<<<<< HEAD
 import { LIBELLES_ROLE } from '../agents.js';
 import { IconeChevron, IconeDeconnexion, IconeUtilisateur } from './Icones.jsx';
 import Avatar from './Avatar.jsx';
@@ -18,6 +19,12 @@ const ABREVIATIONS_GRADE = {
   inspecteur_chef: 'Insp.-chef',
 };
 
+=======
+import { LIBELLES_ROLE, nomAgentCourt } from '../agents.js';
+import { IconeChevron, IconeDeconnexion, IconeUtilisateur } from './Icones.jsx';
+import Avatar from './Avatar.jsx';
+
+>>>>>>> 1770934527a33a2e8cb7113b956426b615134b65
 export default function UserProfileMenu({ reduit = false }) {
   const { utilisateur, seDeconnecter } = useAuth();
   const [ouvert, setOuvert] = useState(false);
@@ -37,9 +44,13 @@ export default function UserProfileMenu({ reduit = false }) {
     };
   }, []);
 
+<<<<<<< HEAD
   const prenom = utilisateur?.first_name ?? '';
   const nom = utilisateur?.last_name ?? '';
   const nomAffiche = [ABREVIATIONS_GRADE[utilisateur?.grade], prenom, nom].filter(Boolean).join(' ');
+=======
+  const nomAffiche = nomAgentCourt(utilisateur);
+>>>>>>> 1770934527a33a2e8cb7113b956426b615134b65
   const role = LIBELLES_ROLE[utilisateur?.role?.toLowerCase()] ?? utilisateur?.role ?? '';
 
   async function quitter() {

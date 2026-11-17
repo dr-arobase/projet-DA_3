@@ -200,7 +200,12 @@ describe('POST /api/criminals', () => {
   test('201 : crée le dossier au nom de l\'agent et diffuse criminal:added', async () => {
     query
       .mockResolvedValueOnce({ rows: [{ id: 1 }] }) // INSERT
+<<<<<<< HEAD
       .mockResolvedValueOnce({ rows: [dossier] }); // findById
+=======
+      .mockResolvedValueOnce({ rows: [dossier] }) // findById
+      .mockResolvedValueOnce({ rows: [{ id: 99 }] }); // journal d'audit
+>>>>>>> 1770934527a33a2e8cb7113b956426b615134b65
 
     const res = await request(app)
       .post('/api/criminals')
@@ -214,6 +219,13 @@ describe('POST /api/criminals', () => {
     expect(params[6]).toBe('recherche'); // statut par défaut
     expect(params[8]).toBe(7); // added_by = agent du jeton
     expect(emitEvent).toHaveBeenCalledWith('criminal:added', dossier);
+<<<<<<< HEAD
+=======
+    // #100 : la création est inscrite au journal d'audit
+    const [sqlAudit, audit] = query.mock.calls[2];
+    expect(sqlAudit).toMatch(/INSERT INTO audit_log/);
+    expect(audit.slice(0, 4)).toEqual([7, 'CRIMINAL_CREATED', 'criminal', 1]);
+>>>>>>> 1770934527a33a2e8cb7113b956426b615134b65
   });
 
   test('400 si le prénom ou le nom manque', async () => {
@@ -237,7 +249,20 @@ describe('POST /api/criminals', () => {
 });
 
 describe('PUT /api/criminals/:id', () => {
+<<<<<<< HEAD
   const body = { first_name: 'Jean', last_name: 'Dupont', description: 'Modifié' };
+=======
+  const body = { first_name: 'Jean', last_name: 'Dupont', description: 'Modifié', version: 1 };
+
+  // La requête UPDATE ne contient que les colonnes envoyées (#187) : on lit la valeur d'une colonne
+  // d'après son paramètre ($n), sans dépendre de sa position
+  const sqlUpdate = () => query.mock.calls.find(([sql]) => sql.includes('UPDATE criminal'));
+  const valeur = (motif) => {
+    const [sql, params] = sqlUpdate();
+    const trouve = new RegExp(`${motif} \\$(\\d+)`).exec(sql);
+    return trouve ? params[Number(trouve[1]) - 1] : undefined;
+  };
+>>>>>>> 1770934527a33a2e8cb7113b956426b615134b65
 
   test('403 pour un policier', async () => {
     const res = await request(app).put('/api/criminals/1').set('Authorization', bearer()).send(body);
@@ -254,7 +279,11 @@ describe('PUT /api/criminals/:id', () => {
     const res = await request(app).put('/api/criminals/1').set('Authorization', bearer('superviseur')).send(body);
 
     expect(res.status).toBe(200);
+<<<<<<< HEAD
     expect(query.mock.calls[0][1][7]).toBe(7); // updated_by
+=======
+    expect(valeur('updated_by =')).toBe(7);
+>>>>>>> 1770934527a33a2e8cb7113b956426b615134b65
     expect(emitEvent).toHaveBeenCalledWith('criminal:updated', dossier);
   });
 
@@ -265,6 +294,97 @@ describe('PUT /api/criminals/:id', () => {
 
     expect(res.status).toBe(404);
   });
+<<<<<<< HEAD
+=======
+
+  // #98 : avant, le PUT écrasait le dossier sans regarder la version
+  test('400 sans version : le verrouillage optimiste est obligatoire', async () => {
+    const { version, ...sansVersion } = body;
+    const res = await request(app).put('/api/criminals/1').set('Authorization', bearer('superviseur')).send(sansVersion);
+
+    expect(version).toBe(1);
+    expect(res.status).toBe(400);
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  test('409 si quelqu\'un a modifié le dossier entre-temps : rien n\'est écrasé', async () => {
+    const actuel = { ...dossier, version: 2 };
+    query
+      .mockResolvedValueOnce({ rows: [] }) // UPDATE … WHERE version = 1 : aucune ligne
+      .mockResolvedValueOnce({ rows: [actuel] });
+
+    const res = await request(app).put('/api/criminals/1').set('Authorization', bearer('superviseur')).send(body);
+
+    expect(res.status).toBe(409);
+    expect(res.body.criminal).toEqual(actuel);
+    expect(valeur('AND version =')).toBe(1);
+    expect(emitEvent).not.toHaveBeenCalled();
+  });
+
+  test('photo_url: null efface la photo; absent, la photo est gardée', async () => {
+    query.mockResolvedValue({ rows: [dossier] });
+    const envoyer = (corps) => request(app).put('/api/criminals/1').set('Authorization', bearer('superviseur')).send(corps);
+
+    await envoyer({ ...body, photo_url: null });
+    expect(valeur('CASE WHEN')).toBe(true);
+
+    query.mockClear();
+    await envoyer(body);
+    expect(valeur('CASE WHEN')).toBe(false);
+  });
+
+  // #187 : un corps partiel effaçait les autres champs (description || null)
+  test('#187 : avec seulement le prénom et le nom, la description et les crimes restent intacts', async () => {
+    query.mockResolvedValue({ rows: [dossier] });
+
+    const res = await request(app)
+      .put('/api/criminals/1')
+      .set('Authorization', bearer('superviseur'))
+      .send({ first_name: 'Jean', last_name: 'Dupont', version: 1 });
+
+    expect(res.status).toBe(200);
+    const [sql] = sqlUpdate();
+    expect(sql).toMatch(/first_name = \$/);
+    expect(sql).toMatch(/last_name = \$/);
+    for (const colonne of ['description', 'crimes', 'nationality', 'date_of_birth']) {
+      expect(sql).not.toMatch(new RegExp(`${colonne} = `));
+    }
+  });
+
+  test('#187 : un champ envoyé vide est effacé, les autres absents ne bougent pas', async () => {
+    query.mockResolvedValue({ rows: [dossier] });
+
+    await request(app)
+      .put('/api/criminals/1')
+      .set('Authorization', bearer('superviseur'))
+      .send({ first_name: 'Jean', last_name: 'Dupont', description: '', version: 1 });
+
+    expect(valeur('description =')).toBeNull();
+    expect(sqlUpdate()[0]).not.toMatch(/crimes = /);
+  });
+
+  test('#187 : les champs envoyés sont enregistrés tels quels (sans les espaces autour)', async () => {
+    query.mockResolvedValue({ rows: [dossier] });
+
+    await request(app)
+      .put('/api/criminals/1')
+      .set('Authorization', bearer('superviseur'))
+      .send({ first_name: 'Jean', last_name: 'Dupont', crimes: '  Vol  ', nationality: 'Canadienne', version: 1 });
+
+    expect(valeur('crimes =')).toBe('Vol');
+    expect(valeur('nationality =')).toBe('Canadienne');
+  });
+
+  test('#187 : le prénom et le nom restent obligatoires (400)', async () => {
+    const res = await request(app)
+      .put('/api/criminals/1')
+      .set('Authorization', bearer('superviseur'))
+      .send({ description: 'Seulement la description', version: 1 });
+
+    expect(res.status).toBe(400);
+    expect(query).not.toHaveBeenCalled();
+  });
+>>>>>>> 1770934527a33a2e8cb7113b956426b615134b65
 });
 
 describe('PATCH /api/criminals/:id/status', () => {
@@ -294,7 +414,12 @@ describe('PATCH /api/criminals/:id/status', () => {
     const capture = { ...dossier, status: 'capture', version: 2 };
     query
       .mockResolvedValueOnce({ rows: [{ id: 1 }] })
+<<<<<<< HEAD
       .mockResolvedValueOnce({ rows: [capture] });
+=======
+      .mockResolvedValueOnce({ rows: [capture] })
+      .mockResolvedValueOnce({ rows: [{ id: 99 }] }); // journal d'audit
+>>>>>>> 1770934527a33a2e8cb7113b956426b615134b65
 
     const res = await request(app).patch(url).set('Authorization', bearer()).send({ status: 'capture', version: 1 });
 
@@ -304,6 +429,11 @@ describe('PATCH /api/criminals/:id/status', () => {
     expect(sql).toMatch(/WHERE id = \$3 AND version = \$4/);
     expect(params).toEqual(['capture', 7, '1', 1]);
     expect(emitEvent).toHaveBeenCalledWith('criminal:updated', capture);
+<<<<<<< HEAD
+=======
+    // #100 : le changement de statut est inscrit au journal d'audit
+    expect(query.mock.calls[2][1].slice(0, 5)).toEqual([7, 'CRIMINAL_STATUS_CHANGED', 'criminal', 1, '{"status":"capture"}']);
+>>>>>>> 1770934527a33a2e8cb7113b956426b615134b65
   });
 
   test('409 avec l\'état courant si la version est périmée', async () => {

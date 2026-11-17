@@ -2,6 +2,9 @@ import * as criminalModel from '../models/criminal.model.js';
 import * as auditLogModel from '../models/auditLog.model.js';
 import { emitEvent } from '../sockets/index.js';
 import { geocodeOrNull } from './geocoding.service.js';
+import { mkdir, unlink, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { AVATAR_TYPES, PHOTOS_DIR, PHOTOS_URL, isImage } from '../middleware/upload.middleware.js';
 
 // Statuts autorisés (alignés sur le type criminal_status du schéma SQL)
 export const VALID_STATUSES = ['recherche', 'capture', 'libere'];
@@ -70,9 +73,9 @@ function checkDateOfBirth(value) {
 
 // Champs communs à la création et à la modification d'un dossier, nettoyés et vérifiés
 function checkCriminalFields(data) {
-  // Pas encore d'envoi de photo : on refuse une adresse d'image fournie à la main
+  // La photo s'envoie par PUT /api/criminals/:id/photo : on refuse une adresse d'image fournie à la main
   if (data.photo_url !== undefined && data.photo_url !== null && data.photo_url !== '') {
-    throw httpError(400, "Le champ photo_url n'est pas encore accepté : l'envoi de photo n'existe pas");
+    throw httpError(400, "Le champ photo_url n'est pas accepté : envoyez la photo par PUT /api/criminals/:id/photo");
   }
   return {
     first_name: requiredText(data.first_name, 'prénom', MAX_NAME),
@@ -129,6 +132,12 @@ export const createCriminal = async (data, userId) => {
     ...fields, ...address, status: INITIAL_STATUS, photo_url: null, added_by: userId
   });
   const criminal = await criminalModel.findById(created.id);
+  await auditLogModel.record({
+    actor_id: userId,
+    action: 'CRIMINAL_CREATED',
+    target_type: 'criminal',
+    target_id: created.id,
+  });
 
   emitEvent('criminal:added', criminal);
   return { criminal, addressNotLocated: notLocated(criminal) };
@@ -141,18 +150,36 @@ export const updateCriminalAddress = async (id, address, userId) => {
   if (!updated) throw notFound();
 
   const criminal = await criminalModel.findById(id);
-  emitEvent('criminal:updated', criminal);
+  await auditLogModel.record({
+    actor_id: userId,
+    action: 'CRIMINAL_ADDRESS_CHANGED',
+    target_type: 'criminal',
+    target_id: criminal.id,
+    details: { last_known_address: located.last_known_address },
+  });
+  emitEvent('criminal:updated', { ...criminal, previous_status: updated.previous_status });
   return { criminal, addressNotLocated: notLocated(criminal) };
 };
 
+// Modification complète (#98) : même verrouillage optimiste que le changement de statut.
+// photo_url: null (ou "") dans la demande efface la photo; absent, la photo est gardée.
 export const updateCriminal = async (id, data, userId) => {
   const fields = checkCriminalFields(data);
+  const expectedVersion = checkVersion(data.version);
+  const effacer_photo = Object.hasOwn(data, 'photo_url');
+  // #187 : seuls les champs présents dans le corps sont modifiés. Le prénom et le nom sont
+  // obligatoires (donc toujours présents); un champ facultatif absent garde sa valeur.
+  const changes = Object.fromEntries(Object.entries(fields).filter(([champ]) => Object.hasOwn(data, champ)));
 
-  const updated = await criminalModel.update(id, { ...fields, photo_url: null, updated_by: userId });
-  if (!updated) throw notFound();
+  const updated = await criminalModel.update(id, { changes, effacer_photo, updated_by: userId }, expectedVersion);
+  if (!updated) {
+    const current = await criminalModel.findById(id);
+    if (!current) throw notFound();
+    throw httpError(409, 'Conflit de version : ce dossier a été modifié entre-temps', { criminal: current });
+  }
 
   const criminal = await criminalModel.findById(id);
-  emitEvent('criminal:updated', criminal);
+  emitEvent('criminal:updated', { ...criminal, previous_status: updated.previous_status });
   return criminal;
 };
 
@@ -170,7 +197,14 @@ export const updateCriminalStatus = async (id, status, version, userId) => {
   }
 
   const criminal = await criminalModel.findById(id);
-  emitEvent('criminal:updated', criminal);
+  await auditLogModel.record({
+    actor_id: userId,
+    action: 'CRIMINAL_STATUS_CHANGED',
+    target_type: 'criminal',
+    target_id: criminal.id,
+    details: { status },
+  });
+  emitEvent('criminal:updated', { ...criminal, previous_status: updated.previous_status });
   return criminal;
 };
 
@@ -186,6 +220,49 @@ export const deleteCriminal = async (id, user) => {
     details: { removed_by: user.badge_number }
   });
 
-  emitEvent('criminal:removed', { id: removed.id });
+  emitEvent('criminal:removed', { id: removed.id, status: removed.status });
   return removed;
+};
+
+// Supprime l'ancienne photo du disque (basename : on refuse tout chemin qui sortirait du dossier)
+async function retirerFichierPhoto(photoUrl) {
+  if (!photoUrl?.startsWith(`${PHOTOS_URL}/`)) return;
+  await unlink(path.join(PHOTOS_DIR, path.basename(photoUrl))).catch(() => {});
+}
+
+// Photo d'un dossier : image brute JPG, PNG ou WebP (2 Mo), type vérifié sur le contenu.
+// Tout agent peut l'ajouter ou la changer (comme l'adresse), avec une entrée au journal d'audit.
+export const setCriminalPhoto = async (id, contentType, data, user) => {
+  if (!isImage(contentType, data)) throw httpError(415, "Le fichier n'est pas une image JPG, PNG ou WebP valide");
+  const avant = await criminalModel.findById(id);
+  if (!avant) throw notFound();
+
+  const fichier = `dossier-${avant.id}-${Date.now()}.${AVATAR_TYPES[contentType]}`;
+  await mkdir(PHOTOS_DIR, { recursive: true });
+  await writeFile(path.join(PHOTOS_DIR, fichier), data);
+  await criminalModel.setPhoto(avant.id, `${PHOTOS_URL}/${fichier}`, user.id);
+  await retirerFichierPhoto(avant.photo_url);
+
+  await auditLogModel.record({
+    actor_id: user.id, action: 'CRIMINAL_PHOTO_CHANGED', target_type: 'criminal', target_id: avant.id,
+  });
+  const criminal = await criminalModel.findById(avant.id);
+  emitEvent('criminal:updated', criminal);
+  return criminal;
+};
+
+// Retirer la photo d'un dossier (superviseur ou direction, vérifié par la route)
+export const removeCriminalPhoto = async (id, user) => {
+  const avant = await criminalModel.findById(id);
+  if (!avant) throw notFound();
+
+  await criminalModel.setPhoto(avant.id, null, user.id);
+  await retirerFichierPhoto(avant.photo_url);
+
+  await auditLogModel.record({
+    actor_id: user.id, action: 'CRIMINAL_PHOTO_REMOVED', target_type: 'criminal', target_id: avant.id,
+  });
+  const criminal = await criminalModel.findById(avant.id);
+  emitEvent('criminal:updated', criminal);
+  return criminal;
 };

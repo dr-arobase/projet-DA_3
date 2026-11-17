@@ -6,9 +6,12 @@ import { useEvenement } from '../composants/TempsReelContext.js';
 import {
   STATUTS, LIBELLES_STATUT, peutRetirer, nomComplet, formaterDate, formaterJour,
 } from '../registre.js';
+import { urlApi } from '../config.js';
+import ModifierDossier from '../composants/ModifierDossier.jsx';
 import '../styles/registre.css';
 
-// Fiche complète d'un dossier (#5), changement de statut (#8) et retrait par un superviseur (#7)
+// Fiche complète d'un dossier (#5), changement de statut (#8), modification complète (#98, FC2)
+// et retrait par un superviseur (#7)
 export default function FicheDossier() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -27,6 +30,9 @@ export default function FicheDossier() {
 
   // Dernière adresse connue (#64); l'avertissement peut venir de la page d'ajout
   const [adresse, setAdresse] = useState('');
+  const [signalements, setSignalements] = useState([]);
+  // null : pas encore chargés; false : l'agent n'a pas le droit de les voir (403), la section est cachée
+  const [signalementsVisibles, setSignalementsVisibles] = useState(null);
   const [messageAdresse, setMessageAdresse] = useState(() =>
     (location.state?.avertissement ? { type: 'erreur', texte: location.state.avertissement } : null));
 
@@ -44,6 +50,16 @@ export default function FicheDossier() {
       .then(afficher)
       .catch((err) => (err.status === 404 ? setIntrouvable(true) : setErreur(err.message)));
   }, [id, afficher]);
+
+  useEffect(() => {
+    setSignalementsVisibles(null);
+    api.listerSignalementsDossier(id)
+      .then((liste) => { setSignalements(liste); setSignalementsVisibles(true); })
+      .catch((err) => {
+        setSignalementsVisibles(false);
+        if (err.status !== 403) setErreur(err.message);
+      });
+  }, [id]);
 
   // Temps réel : la fiche suit les changements faits par les autres agents
   useEvenement('criminal:updated', useCallback((c) => {
@@ -95,8 +111,10 @@ export default function FicheDossier() {
         afficher(actuel);
         setMessage({
           type: 'erreur',
-          texte: `Ce dossier a été modifié entre-temps${actuel.updated_by ? ` par ${actuel.updated_by}` : ''} : `
-            + `son statut est maintenant « ${LIBELLES_STATUT[actuel.status]} ». Votre changement n'a pas été appliqué.`,
+          texte: actuel.status === dossier.status
+            ? `Ce dossier a été modifié entre-temps${actuel.updated_by ? ` par ${actuel.updated_by}` : ''} (adresse ou autre information). Votre changement de statut n'a pas été appliqué.`
+            : `Ce dossier a été modifié entre-temps${actuel.updated_by ? ` par ${actuel.updated_by}` : ''} : `
+              + `son statut est maintenant « ${LIBELLES_STATUT[actuel.status]} ». Votre changement n'a pas été appliqué.`,
         });
       } else {
         setMessage({ type: 'erreur', texte: err.message });
@@ -161,13 +179,7 @@ export default function FicheDossier() {
           <section className="carte fiche-carte">
             <h2 className="fiche-titre">Identité et signalement</h2>
             <div className="fiche-corps">
-              {dossier.photo_url ? (
-                <img className="fiche-photo" src={dossier.photo_url} alt={`Photo de ${nomComplet(dossier)}`} />
-              ) : (
-                <div className="fiche-photo fiche-photo-vide" aria-hidden="true">
-                  {`${dossier.first_name?.[0] ?? ''}${dossier.last_name?.[0] ?? ''}`.toUpperCase()}
-                </div>
-              )}
+              <PhotoDossier dossier={dossier} peutLaRetirer={peutRetirer(utilisateur)} onMisAJour={afficher} />
               <dl className="fiche-champs">
                 <div><dt>Prénom</dt><dd>{dossier.first_name}</dd></div>
                 <div><dt>Nom</dt><dd>{dossier.last_name}</dd></div>
@@ -177,6 +189,11 @@ export default function FicheDossier() {
                 <div className="complet"><dt>Description</dt><dd className="texte-long">{dossier.description || '—'}</dd></div>
               </dl>
             </div>
+            {peutRetirer(utilisateur) && (
+              <div className="fiche-corps">
+                <ModifierDossier dossier={dossier} onMisAJour={afficher} desactive={!modifiable} />
+              </div>
+            )}
           </section>
 
           <aside className="fiche-cote">
@@ -247,6 +264,25 @@ export default function FicheDossier() {
               </dl>
             </section>
 
+            {signalementsVisibles && (
+            <section className="carte fiche-carte">
+              <h2 className="fiche-titre">Signalements récents</h2>
+              <div className="fiche-corps">
+                {signalements.length === 0 ? <p>Aucun signalement enregistré.</p> : (
+                  <ul className="fiche-signalements">
+                    {signalements.map((s) => (
+                      <li key={s.id}>
+                        <strong>{s.location}</strong>
+                        <span>{formaterDate(s.reported_at, true)} · {s.reported_by ?? '—'}</span>
+                        {s.notes && <small>{s.notes}</small>}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </section>
+            )}
+
             {peutRetirer(utilisateur) && (
               <section className="carte fiche-carte fiche-danger">
                 <h2 className="fiche-titre">Retirer du registre</h2>
@@ -273,5 +309,62 @@ export default function FicheDossier() {
         </div>
       </div>
     </>
+  );
+}
+
+const TYPES_PHOTO = ['image/jpeg', 'image/png', 'image/webp'];
+const TAILLE_MAX_PHOTO = 2 * 1024 * 1024;
+
+// Photo du dossier (ou ses initiales) : tout agent l'ajoute ou la change; un superviseur peut la retirer
+function PhotoDossier({ dossier, peutLaRetirer, onMisAJour }) {
+  const [enCours, setEnCours] = useState(false);
+  const [erreur, setErreur] = useState('');
+  const [urlEnErreur, setUrlEnErreur] = useState(null);
+  const url = dossier.photo_url ? urlApi(dossier.photo_url) : null;
+
+  async function agir(action) {
+    setEnCours(true);
+    setErreur('');
+    try {
+      const { criminal } = await action();
+      onMisAJour(criminal);
+    } catch (err) {
+      setErreur(err.message);
+    } finally {
+      setEnCours(false);
+    }
+  }
+
+  function choisir(e) {
+    const fichier = e.target.files?.[0];
+    e.target.value = '';
+    if (!fichier) return;
+    if (!TYPES_PHOTO.includes(fichier.type)) { setErreur('Choisissez une image JPG, PNG ou WebP.'); return; }
+    if (fichier.size > TAILLE_MAX_PHOTO) { setErreur('La photo dépasse 2 Mo.'); return; }
+    agir(() => api.envoyerPhotoDossier(dossier.id, fichier));
+  }
+
+  return (
+    <div className="fiche-photo-bloc">
+      {url && url !== urlEnErreur ? (
+        <img className="fiche-photo" src={url} alt={`Photo de ${nomComplet(dossier)}`} onError={() => setUrlEnErreur(url)} />
+      ) : (
+        <div className="fiche-photo fiche-photo-vide" aria-hidden="true">
+          {`${dossier.first_name?.[0] ?? ''}${dossier.last_name?.[0] ?? ''}`.toUpperCase()}
+        </div>
+      )}
+      <div className="fiche-photo-actions">
+        <label className="registre-lien">
+          {dossier.photo_url ? 'Changer la photo' : 'Ajouter une photo'}
+          <input type="file" accept={TYPES_PHOTO.join(',')} hidden disabled={enCours} onChange={choisir} />
+        </label>
+        {dossier.photo_url && peutLaRetirer && (
+          <button type="button" className="registre-lien" disabled={enCours} onClick={() => agir(() => api.supprimerPhotoDossier(dossier.id))}>
+            Retirer la photo
+          </button>
+        )}
+      </div>
+      {erreur && <p className="registre-message erreur" role="alert">{erreur}</p>}
+    </div>
   );
 }

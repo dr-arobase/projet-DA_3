@@ -1,13 +1,9 @@
 import express from 'express';
-import dotenv from 'dotenv';
 import helmet from 'helmet';
 import swaggerUi from 'swagger-ui-express';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-
-// Charger les variables d'environnement (.env)
-dotenv.config();
 
 // Import des routes
 import authRoutes from './routes/auth.routes.js';
@@ -18,12 +14,13 @@ import alertsRoutes from './routes/alerts.routes.js';
 import auditLogsRoutes from './routes/auditLogs.routes.js';
 import messagesRoutes from './routes/messages.routes.js';
 import geocodeRoutes from './routes/geocode.routes.js';
+import turnRoutes from './routes/turn.routes.js';
 
 // Import des middlewares globaux
 import { errorHandler } from './middleware/error.middleware.js';
 import { verifyToken } from './middleware/auth.middleware.js';
 import { verifyCsrf } from './middleware/csrf.middleware.js';
-import { AVATARS_DIR, AVATARS_URL } from './middleware/upload.middleware.js';
+import { AVATARS_DIR, AVATARS_URL, PHOTOS_DIR, PHOTOS_URL } from './middleware/upload.middleware.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -41,11 +38,16 @@ app.use(helmet({
 }));
 
 // Middlewares de parsing
-app.use(express.json());
+// Jusqu'à 1 Mo : une alerte ou un communiqué n'a pas de limite de caractères (au-delà : 413)
+app.use(express.json({ limit: '1mb' }));
 app.use(verifyCsrf);
 
-// Serveur Swagger UI
-app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
+// Serveur Swagger UI. En production, API_DOCS=false le retire (#194) : la liste des routes
+// n'a pas à être publique. En local et dans les tests, il reste ouvert pour le développement.
+const docsActives = process.env.API_DOCS !== 'false';
+if (docsActives) {
+  app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
+}
 
 // Enregistrement des routes de l'API
 app.use('/api/auth', authRoutes);
@@ -56,19 +58,28 @@ app.use('/api/alerts', alertsRoutes);
 app.use('/api/audit-logs', auditLogsRoutes);
 app.use('/api/messages', messagesRoutes);
 app.use('/api/geocode', geocodeRoutes);
+app.use('/api/turn', turnRoutes);
 
 // Fichiers envoyés (photos de profil) : réservés aux agents connectés.
 // Le navigateur envoie le cookie de session tout seul pour les <img> de même origine.
 // Seules les photos de profil sont servies telles quelles ; les pièces jointes de la messagerie
 // (uploads/messages) passent par GET /api/messages/:id/attachment, qui vérifie la conversation
 app.use(AVATARS_URL, verifyToken, express.static(AVATARS_DIR, { fallthrough: false }));
+// Photos des dossiers : réservées aux agents connectés, comme les photos de profil
+app.use(PHOTOS_URL, verifyToken, express.static(PHOTOS_DIR, { fallthrough: false }));
 
 // Route d'accueil / de test
 app.get('/', (req, res) => {
   res.json({
     message: 'API CrimeTracker opérationnelle',
-    documentation: '/api-docs'
+    ...(docsActives ? { documentation: '/api-docs' } : {}),
   });
+});
+
+// Route inconnue (#97) : une réponse JSON en français, comme le reste de l'API,
+// au lieu de la page HTML « Cannot GET » d'Express (qui révèle aussi le framework)
+app.use((req, res) => {
+  res.status(404).json({ message: 'Route introuvable' });
 });
 
 // Middleware global de gestion des erreurs
