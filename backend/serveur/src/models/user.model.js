@@ -1,8 +1,12 @@
 import { pool } from '../config/db.js';
 
+<<<<<<< HEAD
 const PUBLIC_FIELDS = 'id, first_name, last_name, badge_number, email, role, grade, is_active, avatar_url, created_at';
 // Les vérifications de session ont besoin de cette colonne; elle n'est jamais renvoyée au frontend.
 const AUTH_FIELDS = `${PUBLIC_FIELDS}, session_version`;
+=======
+const PUBLIC_FIELDS = 'id, first_name, last_name, badge_number, email, role, grade, is_active, avatar_url, created_at, totp_active';
+>>>>>>> main
 
 // Lister tous les comptes (sans le mot de passe)
 export const findAll = async () => {

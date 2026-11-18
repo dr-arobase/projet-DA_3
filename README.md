@@ -52,7 +52,11 @@ Un compte par rôle. Le mot de passe est le même pour tous : **`Alpha2026!`**
 | `PL-003` | Chrysler Jean  | Policier    | Sergent (autres fonctions) |
 | `PL-004` | Michael Fortin | Policier    | Sergent (autres fonctions) |
 
-**Compte rapide de l'équipe** (tests en local) : matricule **`1`**, mot de passe **`2`**, rôle Direction. Il est créé avec les autres dans une base neuve. Pour l'ajouter à une base déjà créée, sans rien effacer :
+**Rôle par défaut (policier)** : connectez-vous avec **votre propre compte GitHub**. Un compte jamais vu devient policier à sa première connexion (voir plus haut).
+
+**Avant une démonstration** : la veille, essayer chaque compte ci-dessus, en local et sur le site en ligne, ainsi qu'un compte GitHub jamais utilisé. Voir aussi la liste de remise ([#198](https://github.com/dr-arobase/projet-DA_3/issues/198)).
+
+**Compte rapide de l'équipe** (tests en local seulement) : matricule **`1`**, mot de passe **`2`**, rôle Direction. Il est créé avec les autres dans une base neuve, mais **jamais en production** (`COMPTE_EQUIPE=false` dans `deploy/compose.yml`, décision 18 de `docs/03-conception.md`). Pour l'ajouter à une base déjà créée, sans rien effacer :
 
 ```bash
 docker compose exec api node scripts/compte-equipe.js     # avec Docker
@@ -60,6 +64,8 @@ cd backend && node scripts/compte-equipe.js               # sans Docker (npm run
 ```
 
 > Ces comptes ne sont créés que dans une base **vide**. Si votre base a été créée avant l'ajout de ces mots de passe, réinitialisez-la (`docker compose down -v`) ou, dans `backend/`, lancez `node scripts/set-passwords.js <motDePasse> --oui` (change le mot de passe de **tous** les comptes; interdit en production).
+
+**Double authentification** (facultative, tous les comptes) : dans « Mon profil », « Activer la double authentification », puis scanner le code QR avec Google Authenticator ou Microsoft Authenticator. À la connexion suivante, le code à 6 chiffres est demandé après le mot de passe (ou après GitHub). Les comptes de démonstration ne l'ont pas : ils se connectent avec le mot de passe seul. Voir la décision 19 de `docs/03-conception.md`.
 
 ---
 
@@ -91,21 +97,28 @@ npm test
 
 Les tests du backend (Jest + Supertest) simulent la base de données : PostgreSQL n'est pas nécessaire. Les tests d'intégration `tests/integration/` s'exécutent seulement si une base est disponible.
 
-La **CI GitHub Actions** (`.github/workflows/ci.yml`) s'exécute à chaque poussée. Elle vérifie le lint backend/frontend, audite toutes les dépendances (les vulnérabilités élevées ou critiques bloquent), lance les tests, démarre réellement le serveur et compile le frontend, puis démarre la pile complète avec `docker compose up` et vérifie le frontend, l'API et Swagger à travers nginx.
+```bash
+cd frontend
+npm test
+```
+
+Les tests du frontend (Vitest + Testing Library) rendent les composants dans un faux navigateur (jsdom), avec l'API simulée : par exemple la double authentification dans « Mon profil », l'étape du code à la connexion et la réinitialisation par la direction.
+
+La **CI GitHub Actions** (`.github/workflows/ci.yml`) s'exécute à chaque poussée. Elle vérifie le lint backend/frontend, audite toutes les dépendances (les vulnérabilités élevées ou critiques bloquent), lance les tests du backend et du frontend, démarre réellement le serveur et compile le frontend, puis démarre la pile complète avec `docker compose up` et vérifie le frontend, l'API et Swagger à travers nginx.
 
 Pour lancer la même vérification en local : `npm run verifier` à la racine. Les avis modérés de l'audit npm restent visibles dans la sortie; ils ne bloquent pas le push.
 
 ---
 
-## Ce qui est simulé dans la bêta
+## Bêta actuelle et sprint 3
 
-Ces éléments sont visibles dans l'interface mais ne sont pas encore réels. Chacun est aussi signalé **à l'écran** : étiquette « Chiffres de démonstration » ou mention « reporté au sprint 3 ».
+La bêta actuelle fonctionne avec une API Express, PostgreSQL, Socket.IO et une interface React servie par nginx. Les parcours principaux sont réels et couverts par les tests backend et la validation frontend.
 
 | Élément | Où | Ce qui le remplacera | Sprint |
 |---|---|---|---|
-| Chiffres « 128 fiches actives, 58 agents connectés, 6 alertes » (étiquette « Chiffres de démonstration ») | Page de connexion | Les vrais compteurs, lus dans l'API | 3 (statistiques) |
-| « Mot de passe oublié ? (reporté) » | Page de connexion | Réinitialisation par un superviseur | 3 |
-| « Authentification à deux facteurs : reporté » | Page de connexion | Authentification externe (OAuth 2 / OIDC) | 3 |
+| Mot de passe oublié | Page de connexion | Réinitialisation administrée | 3 |
+| Authentification à deux facteurs | Authentification | OIDC/2FA après choix du fournisseur | 3 |
+| TURN pour les appels sur réseau cellulaire | Appels audio/vidéo | Coturn configuré hors dépôt | 3 |
 
 Le reste est réel et lit ou écrit dans la base, avec mise à jour en temps réel (Socket.IO) :
 
@@ -117,6 +130,9 @@ Le reste est réel et lit ou écrit dans la base, avec mise à jour en temps ré
 - la gestion des utilisateurs (création, désactivation, réactivation; promotion par la direction);
 - la messagerie privée entre agents (reçue en direct, avec les non-lus et l'accusé « Lu »);
 - la carte des signalements terrain (OpenStreetMap; un clic sur la carte place un nouveau signalement).
+- la recherche de dossier au fil de la frappe et les états d'erreur/chargement visibles.
+
+Le sprint 3 porte sur la finition de la documentation, l'accessibilité (contraste, focus et textes lisibles), la performance mobile, les scénarios de démonstration et la fiabilisation des appels réseau. Les fonctionnalités non disponibles sont annoncées explicitement dans l'interface plutôt que présentées comme réussies.
 
 ---
 
@@ -132,7 +148,7 @@ Le reste est réel et lit ou écrit dans la base, avec mise à jour en temps ré
 
 ## Liens
 
-- [Backlog GitHub (Project)](https://github.com/users/dr-arobase/projects/1)
+- [Backlog GitHub (Project)](https://github.com/users/dr-arobase/projects/2)
 - [Issues GitHub](https://github.com/dr-arobase/projet-DA_3/issues)
 - [Vision et portée](docs/01-vision.md)
 - [Backlog produit](docs/02-backlog.md)
@@ -142,6 +158,9 @@ Le reste est réel et lit ou écrit dans la base, avec mise à jour en temps ré
 - [Risques](docs/06-risques.md)
 - [Journal](docs/journal.md)
 - [Maquettes](docs/maquettes/README.md)
+- [Scénarios E2E](docs/scenarios-e2e-sprint-3.md)
+- [Script de démonstration](docs/demo-sprint-3.md)
+- [Boîte à idées](docs/boite-a-idees.md)
 
 ---
 

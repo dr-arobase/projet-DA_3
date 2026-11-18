@@ -91,7 +91,11 @@ CREATE TABLE alert (
     id              SERIAL PRIMARY KEY,
     issued_by       INTEGER NOT NULL REFERENCES app_user(id),
     criminal_id     INTEGER REFERENCES criminal(id) ON DELETE SET NULL,
+<<<<<<< HEAD
     message         VARCHAR(500) NOT NULL,
+=======
+    message         TEXT NOT NULL,
+>>>>>>> 1770934527a33a2e8cb7113b956426b615134b65
     severity        alert_severity NOT NULL DEFAULT 'info',
     created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
 );

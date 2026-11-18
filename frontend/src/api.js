@@ -38,8 +38,7 @@ export async function requete(chemin, { method = 'GET', body } = {}) {
 
   const donnees = await reponse.json().catch(() => ({}));
   if (!reponse.ok) {
-    // Seule une authentification absente/invalide renvoie à la connexion; 403 signifie rôle insuffisant.
-    if (reponse.status === 401
+    if ((reponse.status === 401 || (reponse.status === 403 && donnees.message === 'Jeton invalide ou expiré.'))
       && !chemin.startsWith('/api/auth/login')
       && !chemin.startsWith('/api/auth/github')) {
       window.location.assign('/connexion');
@@ -58,6 +57,18 @@ export async function requete(chemin, { method = 'GET', body } = {}) {
 
 export const connexion = (badge_number, password, se_souvenir = false) =>
   requete('/api/auth/login', { method: 'POST', body: { badge_number, password, se_souvenir } });
+
+// Deuxième étape de la connexion, quand la double authentification est active
+export const verifierCodeConnexion = (code) =>
+  requete('/api/auth/login/code', { method: 'POST', body: { code } });
+
+// Double authentification de l'agent connecté
+export const preparerDeuxFacteurs = () => requete('/api/auth/2fa/preparer', { method: 'POST' });
+export const activerDeuxFacteurs = (code) => requete('/api/auth/2fa/activer', { method: 'POST', body: { code } });
+export const desactiverDeuxFacteurs = (mot_de_passe, code) =>
+  requete('/api/auth/2fa/desactiver', { method: 'POST', body: { mot_de_passe, code } });
+// Direction : un agent a perdu son téléphone
+export const reinitialiserDeuxFacteurs = (id) => requete(`/api/users/${id}/2fa/reinitialiser`, { method: 'POST' });
 
 export const deconnexion = () => requete('/api/auth/logout', { method: 'POST' });
 
@@ -85,6 +96,16 @@ export const creerCriminel = (dossier) => requete('/api/criminals', { method: 'P
 export const changerStatut = (id, status, version) =>
   requete(`/api/criminals/${id}/status`, { method: 'PATCH', body: { status, version } });
 
+// Modification complète (superviseur, direction) : mêmes règles de version (409 si périmée, #98).
+// Seuls les champs envoyés sont modifiés (#187).
+export const modifierCriminel = (id, champs, version) =>
+  requete(`/api/criminals/${id}`, { method: 'PUT', body: { ...champs, version } });
+
+// Photo du dossier : image brute JPG, PNG ou WebP (2 Mo). La retirer : superviseur ou direction
+export const envoyerPhotoDossier = (id, fichier) => requete(`/api/criminals/${id}/photo`, { method: 'PUT', body: fichier });
+
+export const supprimerPhotoDossier = (id) => requete(`/api/criminals/${id}/photo`, { method: 'DELETE' });
+
 export const retirerCriminel = (id) => requete(`/api/criminals/${id}`, { method: 'DELETE' });
 
 // Dernière adresse connue (vide pour l'effacer); le serveur la place sur la carte s'il la trouve
@@ -92,13 +113,25 @@ export const changerAdresse = (id, last_known_address) =>
   requete(`/api/criminals/${id}/address`, { method: 'PATCH', body: { last_known_address } });
 
 // Position d'une adresse écrite (géocodage par le serveur) : { latitude, longitude, display_name }
+// Serveurs ICE des appels : STUN, plus le relais TURN s'il est configuré sur le serveur
+export const serveursIce = () => requete('/api/turn');
+
 export const localiser = (adresse) => requete(`/api/geocode?${qs({ q: adresse })}`);
 
 export const listerAlertes = (params = {}) => requete(`/api/alerts?${qs(params)}`);
 
-// severity : 'urgent' (alerte) ou 'info' (communiqué) ; réservé aux superviseurs et à la direction
+// severity : 'urgent' (alerte, tout agent) ou 'info' (communiqué, superviseur et direction, #202)
 export const diffuserAlerte = (message, severity, criminal_id) =>
   requete('/api/alerts', { method: 'POST', body: { message, severity, criminal_id } });
+
+// Modifier, retirer (archiver) et remettre une diffusion : son auteur ou la direction (#220).
+// Les diffusions retirées : listerAlertes({ archived: true }).
+export const modifierAlerte = (id, message) =>
+  requete(`/api/alerts/${id}`, { method: 'PATCH', body: { message } });
+
+export const retirerAlerte = (id) => requete(`/api/alerts/${id}/archive`, { method: 'POST' });
+
+export const remettreAlerte = (id) => requete(`/api/alerts/${id}/restore`, { method: 'POST' });
 
 // Comptes des agents : superviseur ou direction (promouvoir : direction seulement)
 export const listerUtilisateurs = () => requete('/api/users');
@@ -114,6 +147,7 @@ export const promouvoirUtilisateur = (id, role, grade) =>
 
 // Signalements terrain (carte) : latitude et longitude facultatives
 export const listerSignalementsRecents = (params = {}) => requete(`/api/sightings/recent?${qs(params)}`);
+export const listerSignalementsDossier = (criminalId) => requete(`/api/sightings?criminal_id=${criminalId}`);
 
 export const signaler = (signalement) => requete('/api/sightings', { method: 'POST', body: signalement });
 
@@ -163,5 +197,12 @@ export const ajouterMembres = (groupeId, member_ids) =>
   requete(`/api/messages/groups/${groupeId}/members`, { method: 'POST', body: { member_ids } });
 
 // Retirer un membre (créateur), ou se retirer soi-même pour quitter le groupe
+// Photo du groupe (créateur seulement) : image brute JPG, PNG ou WebP, 2 Mo au plus
+export const envoyerPhotoGroupe = (groupeId, fichier) =>
+  requete(`/api/messages/groups/${groupeId}/avatar`, { method: 'PUT', body: fichier });
+
+export const supprimerPhotoGroupe = (groupeId) =>
+  requete(`/api/messages/groups/${groupeId}/avatar`, { method: 'DELETE' });
+
 export const retirerMembre = (groupeId, agentId) =>
   requete(`/api/messages/groups/${groupeId}/members/${agentId}`, { method: 'DELETE' });

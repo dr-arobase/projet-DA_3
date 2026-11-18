@@ -2,7 +2,11 @@
 
 ## Date
 
+<<<<<<< HEAD
 Mardi 6 octobre 2026, avant la pose de l'étiquette `alpha-v1`.
+=======
+Mardi 6 octobre 2026, avant la pose de l'étiquette `alpha-v1` (document intégré le mercredi 7 octobre, PR #42).
+>>>>>>> main
 
 ## Participants
 

@@ -121,3 +121,37 @@ ALTER TABLE message ADD COLUMN IF NOT EXISTS kind VARCHAR(30);
 -- Appels manqués créés avant la colonne kind (texte avec une emoji) : on les convertit.
 UPDATE message SET kind = 'appel-manque-audio', body = 'Appel audio manqué' WHERE kind IS NULL AND body = '📞 Appel audio manqué';
 UPDATE message SET kind = 'appel-manque-video', body = 'Appel vidéo manqué' WHERE kind IS NULL AND body = '📞 Appel vidéo manqué';
+<<<<<<< HEAD
+=======
+
+-- Journal d'audit (#100) : une connexion ratée n'a pas d'auteur connu (matricule faux ou inconnu),
+-- ni toujours de compte visé. DROP NOT NULL est sans effet si c'est déjà fait.
+ALTER TABLE audit_log ALTER COLUMN actor_id DROP NOT NULL;
+ALTER TABLE audit_log ALTER COLUMN target_id DROP NOT NULL;
+
+-- Photo d'un groupe de discussion : changée par le créateur du groupe (même règles que la photo d'un agent)
+ALTER TABLE message_group ADD COLUMN IF NOT EXISTS avatar_url VARCHAR(500);
+
+-- Alertes et communiqués sans limite de caractères (demande du Product Owner, 11 novembre, #219).
+-- TEXT au lieu de VARCHAR(500); sans effet si c'est déjà fait. Seule la taille d'une requête (1 Mo) borne le message.
+ALTER TABLE alert ALTER COLUMN message TYPE TEXT;
+-- Double authentification par application (TOTP, RFC 6238), facultative pour tous les comptes.
+-- Les secrets sont chiffrés (AES-256-GCM) et les codes de secours hachés (bcrypt) : rien n'est lisible en clair.
+ALTER TABLE app_user ADD COLUMN IF NOT EXISTS totp_secret TEXT;
+ALTER TABLE app_user ADD COLUMN IF NOT EXISTS totp_secret_attente TEXT;        -- pendant l'activation, avant le premier code
+ALTER TABLE app_user ADD COLUMN IF NOT EXISTS totp_active BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE app_user ADD COLUMN IF NOT EXISTS totp_dernier_pas BIGINT;          -- dernier pas de 30 s accepté : un code ne sert qu'une fois
+ALTER TABLE app_user ADD COLUMN IF NOT EXISTS totp_codes_secours TEXT[];
+ALTER TABLE app_user ADD COLUMN IF NOT EXISTS totp_echecs INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE app_user ADD COLUMN IF NOT EXISTS totp_bloque_jusqua TIMESTAMPTZ;
+
+-- Modifier et retirer une alerte ou un communiqué (demande du Product Owner, #220).
+-- « Modifié le … par … » : edited_at et edited_by. Retirer = archiver (archived_at, archived_by) :
+-- la ligne reste en base, quitte les listes et peut être remise. Aucun DELETE.
+-- ON DELETE SET NULL : supprimer un compte ne bloque pas sur les diffusions qu'il a modifiées ou retirées.
+ALTER TABLE alert ADD COLUMN IF NOT EXISTS edited_at TIMESTAMPTZ;
+ALTER TABLE alert ADD COLUMN IF NOT EXISTS edited_by INTEGER REFERENCES app_user(id) ON DELETE SET NULL;
+ALTER TABLE alert ADD COLUMN IF NOT EXISTS archived_at TIMESTAMPTZ;
+ALTER TABLE alert ADD COLUMN IF NOT EXISTS archived_by INTEGER REFERENCES app_user(id) ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS idx_alert_archived_at ON alert(archived_at);
+>>>>>>> 1770934527a33a2e8cb7113b956426b615134b65

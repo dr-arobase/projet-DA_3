@@ -1,8 +1,12 @@
 /**
- * SQLite en secours, pour un poste sans Docker : DATABASE_URL=sqlite:<chemin>
+ * Adaptateur SQLite EN MÉMOIRE, réservé aux tests automatisés : DATABASE_URL=sqlite::memory:
+ *
+ * Ce n'est PAS une base pour faire tourner l'application (#87) : schema.sql et les requêtes
+ * des modèles sont écrits pour PostgreSQL (types ENUM, SERIAL, json_agg, ILIKE…).
+ * Pour développer sans installer PostgreSQL : docker compose up -d postgres.
  */
 import { DatabaseSync } from 'node:sqlite';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -45,8 +49,9 @@ export const pool = {
   },
 };
 
-/** Crée les tables (schema.sql), puis les remplit (seed.sql) si la base est vide. */
+/** Refuse de démarrer l'application sur SQLite, avec la marche à suivre (#87). */
 export async function initializeDatabase() {
+<<<<<<< HEAD
   db.exec(readSql('schema.sql'));
   // Les bases SQLite déjà créées doivent aussi recevoir la nouvelle colonne de révocation.
   const userColumns = db.prepare('PRAGMA table_info(app_user)').all();
@@ -79,6 +84,12 @@ export async function initializeDatabase() {
 function readSql(name) {
   // Correction du chemin vers database/
   return readFileSync(new URL(`../../database/${name}`, import.meta.url), 'utf8');
+=======
+  throw new Error(
+    'SQLite ne sert qu\'aux tests : l\'application exige PostgreSQL. '
+    + 'Lancez « docker compose up -d postgres » puis retirez DATABASE_URL=sqlite:… du fichier .env.'
+  );
+>>>>>>> main
 }
 
 /** Ferme le fichier. */
