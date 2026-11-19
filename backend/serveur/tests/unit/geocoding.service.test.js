@@ -8,11 +8,7 @@ const fetchOriginal = globalThis.fetch;
 const fetchSimule = jest.fn();
 globalThis.fetch = fetchSimule;
 
-<<<<<<< HEAD
-const { geocode, geocodeOrNull } = await import('../../src/services/geocoding.service.js');
-=======
 const { geocode, geocodeOrNull, MAX_EN_ATTENTE_PAR_AGENT, MAX_EN_ATTENTE } = await import('../../src/services/geocoding.service.js');
->>>>>>> 1770934527a33a2e8cb7113b956426b615134b65
 
 const reponse = (corps, ok = true) => ({ ok, status: ok ? 200 : 500, json: async () => corps });
 
@@ -54,9 +50,6 @@ describe('services/geocoding', () => {
     fetchSimule.mockRejectedValue(new Error('réseau coupé'));
     expect(await geocodeOrNull('Panne deux')).toBeNull();
   });
-<<<<<<< HEAD
-=======
-
   // #91 : avant, la file n'avait pas de fin : 300 adresses d'un agent bloquaient tout le monde 5 minutes
   test('file plafonnée : un agent ne peut pas avoir plus de 2 adresses en attente', async () => {
     let liberer;
@@ -90,5 +83,4 @@ describe('services/geocoding', () => {
     liberer();
     await Promise.all(enCours);
   }, 30000);
->>>>>>> 1770934527a33a2e8cb7113b956426b615134b65
 });

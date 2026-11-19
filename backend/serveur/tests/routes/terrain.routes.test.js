@@ -64,8 +64,6 @@ describe('/api/sightings', () => {
     expect(emitEvent).toHaveBeenCalledWith('sighting:added', sighting);
   });
 
-<<<<<<< HEAD
-=======
   // #94 : le lieu et les notes doivent être du texte visible
   test.each([
     ['un lieu objet', { location: { rue: 'Berri' } }],
@@ -83,7 +81,6 @@ describe('/api/sightings', () => {
     expect(query).not.toHaveBeenCalled();
   });
 
->>>>>>> 1770934527a33a2e8cb7113b956426b615134b65
   test('POST 400 sans lieu', async () => {
     const res = await request(app)
       .post('/api/sightings')
@@ -105,11 +102,7 @@ describe('/api/sightings', () => {
       .send({ criminal_id: 1, location: 'Vieux-Port', latitude: '45.5075', longitude: -73.5536 });
 
     expect(res.status).toBe(201);
-<<<<<<< HEAD
-    expect(query.mock.calls[1][1]).toEqual([1, 3, 'Vieux-Port', undefined, 45.5075, -73.5536]);
-=======
     expect(query.mock.calls[1][1]).toEqual([1, 3, 'Vieux-Port', null, 45.5075, -73.5536]);
->>>>>>> 1770934527a33a2e8cb7113b956426b615134b65
   });
 
   test.each([
@@ -170,11 +163,7 @@ describe('/api/sightings', () => {
 });
 
 describe('/api/alerts', () => {
-<<<<<<< HEAD
-  test('POST est réservé aux superviseurs', async () => {
-=======
   test('POST d\'un communiqué (info par défaut) : 403 pour un policier', async () => {
->>>>>>> 1770934527a33a2e8cb7113b956426b615134b65
     const res = await request(app)
       .post('/api/alerts')
       .set('Authorization', bearer('policier'))

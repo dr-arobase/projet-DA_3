@@ -89,8 +89,6 @@ describe('POST /api/auth/login', () => {
 
     expect(res.status).toBe(401);
     expect(res.body.message).toMatch(/Identifiants invalides/);
-<<<<<<< HEAD
-=======
     // #100 : la connexion ratée est inscrite au journal d'audit, sans auteur connu
     const audit = query.mock.calls.find(([sql]) => sql.includes('INSERT INTO audit_log'))?.[1];
     expect(audit.slice(0, 4)).toEqual([null, 'LOGIN_FAILED', 'user', null]);
@@ -106,7 +104,6 @@ describe('POST /api/auth/login', () => {
     const res = await request(app).post('/api/auth/login').send({ badge_number: 'XX-000', password: 'secret123' });
 
     expect(res.status).toBe(401);
->>>>>>> 1770934527a33a2e8cb7113b956426b615134b65
   });
 
   test('401 si le mot de passe est incorrect', async () => {

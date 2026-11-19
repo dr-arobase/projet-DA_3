@@ -73,9 +73,6 @@ describe('adaptateur SQLite', () => {
     expect(() => client.release()).not.toThrow();
   });
 });
-<<<<<<< HEAD
-=======
-
 // #87 : schema.sql est écrit pour PostgreSQL, le démarrage sur SQLite plantait sur « SET ».
 // L'application refuse maintenant clairement de démarrer et dit quoi faire.
 describe('démarrage de l\'application sur SQLite', () => {
@@ -85,4 +82,3 @@ describe('démarrage de l\'application sur SQLite', () => {
     await expect(initializeDatabase()).rejects.toThrow(/exige PostgreSQL.*docker compose up -d postgres/);
   });
 });
->>>>>>> 1770934527a33a2e8cb7113b956426b615134b65

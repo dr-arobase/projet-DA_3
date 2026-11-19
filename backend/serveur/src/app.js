@@ -1,4 +1,5 @@
 import express from 'express';
+import 'dotenv/config';
 import helmet from 'helmet';
 import swaggerUi from 'swagger-ui-express';
 import fs from 'node:fs';
@@ -45,15 +46,10 @@ app.use(helmet({
 app.use(express.json({ limit: '1mb' }));
 app.use(verifyCsrf);
 
-<<<<<<< HEAD
-// Swagger reste disponible localement, mais ne révèle pas la carte d'API en production.
-if (process.env.NODE_ENV !== 'production') {
-=======
 // Serveur Swagger UI. En production, API_DOCS=false le retire (#194) : la liste des routes
-// n'a pas à être publique. En local et dans les tests, il reste ouvert pour le développement.
-const docsActives = process.env.API_DOCS !== 'false';
+// n'a pas à être publique. Le garde NODE_ENV évite aussi une réactivation accidentelle en prod.
+const docsActives = process.env.NODE_ENV !== 'production' && process.env.API_DOCS !== 'false';
 if (docsActives) {
->>>>>>> main
   app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
 }
 

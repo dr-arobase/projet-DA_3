@@ -34,11 +34,9 @@ services:
       TOTP_KEY: ${TOTP_KEY:-}
       SOCKET_ALLOWED_ORIGINS: ${SOCKET_ALLOWED_ORIGINS:?SOCKET_ALLOWED_ORIGINS manquant dans .env}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
-<<<<<<< HEAD
       GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
       GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
       GITHUB_CALLBACK_URL: ${GITHUB_CALLBACK_URL:-}
-=======
       # Compte rapide de l'équipe (1 / 2) : jamais créé en production (décision 18)
       COMPTE_EQUIPE: ${COMPTE_EQUIPE:-false}
       # Documentation Swagger (/api-docs) : fermée en production (#194)
@@ -46,7 +44,6 @@ services:
       # Relais TURN des appels (service turn ci-dessous) : vide = STUN seulement
       TURN_URLS: ${TURN_URLS:-}
       TURN_SECRET: ${TURN_SECRET:-}
->>>>>>> main
     volumes:
       # Les photos de profil survivent aux mises à jour de l'image
       - crimetracker-uploads:/app/serveur/src/uploads

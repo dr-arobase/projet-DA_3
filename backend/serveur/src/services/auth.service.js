@@ -12,11 +12,7 @@ const DUMMY_PASSWORD_HASH = await bcrypt.hash('identifiants-invalides', 10);
 export const loginUser = async (badge_number, password) => {
   // 1. Recherche de l'utilisateur actif dans app_user
   const result = await db.query(
-<<<<<<< HEAD
-    'SELECT id, first_name, last_name, badge_number, password_hash, role, grade, avatar_url, session_version FROM app_user WHERE badge_number = $1 AND is_active = true',
-=======
-    'SELECT id, first_name, last_name, badge_number, password_hash, role, grade, avatar_url, totp_active FROM app_user WHERE badge_number = $1 AND is_active = true',
->>>>>>> main
+    'SELECT id, first_name, last_name, badge_number, password_hash, role, grade, avatar_url, session_version, totp_active FROM app_user WHERE badge_number = $1 AND is_active = true',
     [badge_number]
   );
 

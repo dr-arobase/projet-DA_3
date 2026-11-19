@@ -23,13 +23,9 @@ jest.unstable_mockModule('../../src/config/db.js', () => ({
   pool: { query },
 }));
 
-<<<<<<< HEAD
-const { default: registerSockets, emitEvent, disconnectUser } = await import('../../src/sockets/index.js');
-=======
 const {
   default: registerSockets, emitEvent, disconnectUser, PING_INTERVAL, PING_TIMEOUT, DELAI_MAX_DISPARITION,
 } = await import('../../src/sockets/index.js');
->>>>>>> 1770934527a33a2e8cb7113b956426b615134b65
 const { signToken } = await import('../../src/utils/jwt.js');
 
 let server;
@@ -50,11 +46,6 @@ const connect = (token, origin) => {
 
 const once = (socket, event) => new Promise((resolve) => socket.once(event, resolve));
 
-<<<<<<< HEAD
-beforeAll(async () => {
-  server = http.createServer();
-  io = registerSockets(server);
-=======
 // Ping court pour le serveur de test : une connexion muette est détectée en moins d'une seconde
 const PING_TEST = { pingInterval: 300, pingTimeout: 200 };
 
@@ -81,7 +72,6 @@ const attendreConnexionsServeur = async (nombre) => {
 beforeAll(async () => {
   server = http.createServer();
   io = registerSockets(server, PING_TEST);
->>>>>>> 1770934527a33a2e8cb7113b956426b615134b65
   await new Promise((resolve) => server.listen(0, resolve));
   url = `http://localhost:${server.address().port}`;
 });
@@ -195,9 +185,6 @@ describe('Socket.IO', () => {
     expect(await disconnected).toBe('io server disconnect');
   });
 });
-<<<<<<< HEAD
-=======
-
 // Récit R6 (#206) : une présence fiable
 describe('Présence fiable (#206)', () => {
   test('plusieurs onglets du même agent comptent pour une seule présence', async () => {
@@ -278,4 +265,3 @@ describe('Présence fiable (#206)', () => {
     expect(io.engine.opts.pingTimeout).toBe(PING_TEST.pingTimeout);
   });
 });
->>>>>>> 1770934527a33a2e8cb7113b956426b615134b65

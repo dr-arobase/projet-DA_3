@@ -84,16 +84,12 @@ const ROUTES = [
   ['get', '/api/sightings?criminal_id=1', 'superviseur'],
   // Alertes
   ['get', '/api/alerts', null],
-<<<<<<< HEAD
-  ['post', '/api/alerts', 'superviseur'],
-=======
   // Tout agent diffuse une alerte; le refus d'un communiqué à un policier (403) dépend du corps : alerts.routes.test.js (#202)
   ['post', '/api/alerts', null],
   // Modifier, retirer et remettre : l'auteur ou la direction, vérifié selon la diffusion (alerts.routes.test.js, #220)
   ['patch', '/api/alerts/1', null],
   ['post', '/api/alerts/1/archive', null],
   ['post', '/api/alerts/1/restore', null],
->>>>>>> 1770934527a33a2e8cb7113b956426b615134b65
   // Comptes
   ['get', '/api/users', 'superviseur'],
   ['get', '/api/users/5', 'superviseur'],

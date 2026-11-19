@@ -231,23 +231,8 @@ Décisions prises : Apposer le tag `alpha-v1` sur le dernier commit validé par 
 Fusion de la PR #38 (bilan du sprint, contributions et risques) **sans approbation d'un coéquipier** : aucun coéquipier n'était disponible pour la revoir avant l'échéance de minuit. La protection de `main` a été désactivée le temps de cette fusion seulement, puis réactivée aussitôt. C'est l'exception prévue par nos règles (« sauf urgence documentée dans le journal »); la PR reste ouverte aux commentaires de l'équipe après coup.
 Même chose pour la PR #41 (modèles d'issues et de PR, `CONTRIBUTING.md`, `.editorconfig`, ticket #24), reprise de la PR #34 sans ses suppressions devenues obsolètes : fusionnée sans revue pour la même raison, protection réactivée aussitôt.
 
-<<<<<<< HEAD
-
 **JOURNAL DE BORD — SPRINT 3**
 
-**Bloc 1 — vendredi 6 novembre 2026 (15 h - 18 h) — brouillon, à compléter après la mêlée**
-Présences : À compléter après la mêlée; elle n'a pas encore eu lieu.
-Tickets prévus à discuter : #202 (à confirmer pendant la mêlée).
-Ce qui a avancé (travaux communiqués avant la mêlée, à confirmer) :
-•   Michael a terminé les tâches suivantes :
-    - Correction du comportement client des réponses `403` : seules les sessions absentes, invalides ou expirées renvoient à la connexion.
-    - Ajout des états de chargement et d'erreur de la messagerie et de la recherche de dossiers au fil de la frappe.
-    - Préparation des scénarios E2E, du script de démonstration et de la documentation du Sprint 3.
-Ce qui bloque (à revalider pendant la mêlée) :
-•   La configuration TURN et la validation d'un appel sur réseau cellulaire nécessitent une infrastructure Azure et des identifiants hors dépôt.
-Décisions à confirmer pendant la mêlée :
-•   Documenter explicitement les limites non vérifiables localement plutôt que de les présenter comme validées.
-=======
 **Bloc de finition — lundi 2 novembre 2026**
 Présence : Michael
 Ce qui a avancé :
@@ -345,4 +330,3 @@ Décisions prises :
 •   Les PR de #84 partie 2 et de #220 touchent les mêmes fichiers d'alertes : la branche de #220 part de celle de #84, qui doit être fusionnée d'abord.
 •   J'attends l'approbation d'un coéquipier et je laisse le relecteur fusionner chacune de ces PR.
 •   Prochaine priorité : C37 (retirer le code mort du backend).
->>>>>>> main

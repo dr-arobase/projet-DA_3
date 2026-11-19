@@ -121,9 +121,6 @@ ALTER TABLE message ADD COLUMN IF NOT EXISTS kind VARCHAR(30);
 -- Appels manqués créés avant la colonne kind (texte avec une emoji) : on les convertit.
 UPDATE message SET kind = 'appel-manque-audio', body = 'Appel audio manqué' WHERE kind IS NULL AND body = '📞 Appel audio manqué';
 UPDATE message SET kind = 'appel-manque-video', body = 'Appel vidéo manqué' WHERE kind IS NULL AND body = '📞 Appel vidéo manqué';
-<<<<<<< HEAD
-=======
-
 -- Journal d'audit (#100) : une connexion ratée n'a pas d'auteur connu (matricule faux ou inconnu),
 -- ni toujours de compte visé. DROP NOT NULL est sans effet si c'est déjà fait.
 ALTER TABLE audit_log ALTER COLUMN actor_id DROP NOT NULL;
@@ -154,4 +151,3 @@ ALTER TABLE alert ADD COLUMN IF NOT EXISTS edited_by INTEGER REFERENCES app_user
 ALTER TABLE alert ADD COLUMN IF NOT EXISTS archived_at TIMESTAMPTZ;
 ALTER TABLE alert ADD COLUMN IF NOT EXISTS archived_by INTEGER REFERENCES app_user(id) ON DELETE SET NULL;
 CREATE INDEX IF NOT EXISTS idx_alert_archived_at ON alert(archived_at);
->>>>>>> 1770934527a33a2e8cb7113b956426b615134b65

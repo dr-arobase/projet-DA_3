@@ -1,11 +1,8 @@
 /**
  * Tests des routes /api/alerts avec Supertest (#12 : diffuser une alerte urgente).
-<<<<<<< HEAD
-=======
  * #202 : un policier diffuse une alerte (urgent); un communiqué (info) reste réservé
  * au superviseur et à la direction.
  * #220 : modifier, retirer (archiver) et remettre une diffusion, pour son auteur ou la direction.
->>>>>>> 1770934527a33a2e8cb7113b956426b615134b65
  * La base de données est simulée : aucun PostgreSQL requis.
  */
 import { jest, describe, test, expect, beforeEach } from '@jest/globals';
@@ -81,11 +78,6 @@ describe('POST /api/alerts : permissions', () => {
     expect(query).not.toHaveBeenCalled();
   });
 
-<<<<<<< HEAD
-  test('403 pour un policier', async () => {
-    const res = await post({ message: 'Suspect armé' }, 'policier');
-    expect(res.status).toBe(403);
-=======
   test.each(['policier', 'superviseur', 'direction'])('alerte (urgent) : 201 pour un %s', async (role) => {
     mockDb();
     const res = await post({ message: 'Suspect armé', severity: 'urgent' }, role);
@@ -101,17 +93,10 @@ describe('POST /api/alerts : permissions', () => {
     const res = await post(body, 'policier');
     expect(res.status).toBe(403);
     expect(res.body.message).toMatch(/communiqué/);
->>>>>>> 1770934527a33a2e8cb7113b956426b615134b65
     expect(query).not.toHaveBeenCalled();
     expect(emitEvent).not.toHaveBeenCalled();
   });
 
-<<<<<<< HEAD
-  test.each(['superviseur', 'direction'])('201 pour %s', async (role) => {
-    mockDb();
-    const res = await post({ message: 'Suspect armé', severity: 'urgent' }, role);
-    expect(res.status).toBe(201);
-=======
   test('un policier sans droit au communiqué n\'apprend rien du message (403 avant le 400)', async () => {
     const res = await post({ message: '', severity: 'info' }, 'policier');
     expect(res.status).toBe(403);
@@ -122,7 +107,6 @@ describe('POST /api/alerts : permissions', () => {
     const res = await post({ message: 'Réunion à 8 h', severity: 'info' }, role);
     expect(res.status).toBe(201);
     expect(insertCall()[1][3]).toBe('info');
->>>>>>> 1770934527a33a2e8cb7113b956426b615134b65
   });
 });
 
@@ -131,10 +115,7 @@ describe('POST /api/alerts : message', () => {
     ['absent', {}],
     ['vide', { message: '' }],
     ['fait seulement d\'espaces', { message: '   \n\t ' }],
-<<<<<<< HEAD
-=======
     ['fait seulement de caractères invisibles', { message: '\u200B\u200B\u2800' }],
->>>>>>> 1770934527a33a2e8cb7113b956426b615134b65
     ['qui n\'est pas du texte', { message: 42 }],
   ])('400 si le message est %s', async (_cas, body) => {
     const res = await post(body);
@@ -144,26 +125,6 @@ describe('POST /api/alerts : message', () => {
     expect(emitEvent).not.toHaveBeenCalled();
   });
 
-<<<<<<< HEAD
-  test('400 au-delà de 500 caractères', async () => {
-    const res = await post({ message: 'a'.repeat(501) });
-    expect(res.status).toBe(400);
-    expect(res.body.message).toMatch(/500 caractères/);
-    expect(query).not.toHaveBeenCalled();
-  });
-
-  test('accepte exactement 500 caractères', async () => {
-    mockDb();
-    const res = await post({ message: 'a'.repeat(500) });
-    expect(res.status).toBe(201);
-  });
-
-  test('compte la longueur après avoir retiré les espaces', async () => {
-    mockDb();
-    const res = await post({ message: `  ${'a'.repeat(500)}  ` });
-    expect(res.status).toBe(201);
-    expect(insertCall()[1][2]).toBe('a'.repeat(500));
-=======
   // Sans limite de caractères (demande du Product Owner, #219) : seule la taille d'une requête, 1 Mo, la borne
   test.each([501, 2001, 50000])('accepte un message de %i caractères', async (longueur) => {
     mockDb();
@@ -185,7 +146,6 @@ describe('POST /api/alerts : message', () => {
     const res = await post({ message: `  ${'a'.repeat(5000)}  ` });
     expect(res.status).toBe(201);
     expect(insertCall()[1][2]).toBe('a'.repeat(5000));
->>>>>>> 1770934527a33a2e8cb7113b956426b615134b65
   });
 
   test('enregistre le message sans les espaces autour', async () => {
@@ -260,9 +220,6 @@ describe('POST /api/alerts : diffusion', () => {
     spy.mockRestore();
   });
 });
-<<<<<<< HEAD
-=======
-
 // #84 : des filtres mal formés donnaient une panne serveur (500) au lieu d'un 400
 describe('GET /api/alerts : filtres (#84)', () => {
   const get = (url) => {
@@ -564,4 +521,3 @@ describe('Modifier, retirer et remettre une diffusion (#220)', () => {
     });
   });
 });
->>>>>>> 1770934527a33a2e8cb7113b956426b615134b65

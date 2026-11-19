@@ -51,45 +51,10 @@ export const pool = {
 
 /** Refuse de démarrer l'application sur SQLite, avec la marche à suivre (#87). */
 export async function initializeDatabase() {
-<<<<<<< HEAD
-  db.exec(readSql('schema.sql'));
-  // Les bases SQLite déjà créées doivent aussi recevoir la nouvelle colonne de révocation.
-  const userColumns = db.prepare('PRAGMA table_info(app_user)').all();
-  if (!userColumns.some(({ name }) => name === 'session_version')) {
-    db.exec('ALTER TABLE app_user ADD COLUMN session_version INTEGER NOT NULL DEFAULT 0');
-  }
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS attachment_upload_quota (
-      user_id INTEGER NOT NULL REFERENCES app_user(id) ON DELETE CASCADE,
-      window_start INTEGER NOT NULL,
-      upload_count INTEGER NOT NULL,
-      uploaded_bytes INTEGER NOT NULL,
-      PRIMARY KEY (user_id, window_start)
-    );
-    CREATE TABLE IF NOT EXISTS login_rate_limit (
-      client_key TEXT PRIMARY KEY,
-      window_start INTEGER NOT NULL,
-      failed_attempts INTEGER NOT NULL
-    );
-    CREATE INDEX IF NOT EXISTS idx_login_rate_limit_window
-      ON login_rate_limit(window_start);
-  `);
-
-  const { rows } = await query('SELECT COUNT(*) AS n FROM app_user');
-  if (rows[0].n === 0) {
-    db.exec(readSql('seed.sql'));
-  }
-}
-
-function readSql(name) {
-  // Correction du chemin vers database/
-  return readFileSync(new URL(`../../database/${name}`, import.meta.url), 'utf8');
-=======
   throw new Error(
     'SQLite ne sert qu\'aux tests : l\'application exige PostgreSQL. '
     + 'Lancez « docker compose up -d postgres » puis retirez DATABASE_URL=sqlite:… du fichier .env.'
   );
->>>>>>> main
 }
 
 /** Ferme le fichier. */

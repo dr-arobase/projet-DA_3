@@ -4,30 +4,18 @@ import { nomAgent } from '../agents.js';
 import { AppelContext } from './AppelContext.js';
 import { useEvenement, useTempsReel } from './TempsReelContext.js';
 import Avatar from './Avatar.jsx';
-<<<<<<< HEAD
-=======
 import { messageErreurMedia } from '../erreurMedia.js';
 import { jouerSonnerie } from '../sonnerie.js';
->>>>>>> 1770934527a33a2e8cb7113b956426b615134b65
 
 // Appels audio et vidéo à deux (#56), en WebRTC : le son et l'image vont directement d'un navigateur
 // à l'autre. Le serveur ne relaie que la signalisation (Socket.IO : call:invite, call:accept,
 // call:refuse, call:end, call:signal), et seulement entre deux agents connectés.
-<<<<<<< HEAD
-// Un serveur STUN public trouve l'adresse de chaque navigateur ; sans serveur TURN, un réseau très
-// fermé (pare-feu d'entreprise) peut empêcher l'appel : le message « connexion perdue » s'affiche alors.
-const SERVEURS_ICE = [{ urls: 'stun:stun.l.google.com:19302' }];
-const DELAI_SONNERIE = 30 * 1000;
-const DUREE_AVIS = 6000;
-=======
 // Un serveur STUN public trouve l'adresse de chaque navigateur. Quand la connexion directe est
-// bloquée (données mobiles, pare-feu d'entreprise), le relais TURN donné par GET /api/turn fait
-// passer le son et l'image. Sans réponse de l'API, on se contente du STUN.
+// bloquée (données mobiles, pare-feu d'entreprise), GET /api/turn fournit un relais temporaire.
 const SERVEURS_ICE = [{ urls: 'stun:stun.l.google.com:19302' }];
 const DELAI_SONNERIE = 30 * 1000;
 const DUREE_AVIS = 6000;
 const DUREE_AVIS_RAPPEL = 15000; // un appel manqué reste affiché plus longtemps, avec « Rappeler »
->>>>>>> 1770934527a33a2e8cb7113b956426b615134b65
 
 const dureeLisible = (ms) => {
   // Jamais négatif : l'horloge de l'écran peut retarder d'une seconde au tout début de l'appel
@@ -60,10 +48,7 @@ export default function AppelProvider({ children }) {
   const { socket } = useTempsReel();
   const [appel, setAppel] = useState(null); // { phase, callId, agent, video, debut }
   const [avis, setAvis] = useState('');
-<<<<<<< HEAD
-=======
   const [rappel, setRappel] = useState(null); // appel manqué : { agent, video }, pour « Rappeler » depuis l'avis
->>>>>>> 1770934527a33a2e8cb7113b956426b615134b65
   const [micro, setMicro] = useState(true);
   const [camera, setCamera] = useState(true);
   const [fluxLocal, setFluxLocal] = useState(null);
@@ -77,10 +62,7 @@ export default function AppelProvider({ children }) {
   const appelRef = useRef(null);
   const connexion = useRef(null);
   const local = useRef(null);
-<<<<<<< HEAD
-=======
   const serveursIce = useRef(null);
->>>>>>> 1770934527a33a2e8cb7113b956426b615134b65
   const candidatsEnAttente = useRef([]);
   const sonnerie = useRef(null);
 
@@ -104,10 +86,7 @@ export default function AppelProvider({ children }) {
     setSonBloque(false);
     setFace('user');
     changerAppel(null);
-<<<<<<< HEAD
-=======
     setRappel(null);
->>>>>>> 1770934527a33a2e8cb7113b956426b615134b65
     setAvis(message);
   }, [changerAppel]);
 
@@ -123,11 +102,8 @@ export default function AppelProvider({ children }) {
   }, [signaler, terminer]);
 
   async function ouvrirMicroEtCamera(video) {
-<<<<<<< HEAD
-=======
     // Serveurs ICE demandés pendant que le navigateur ouvre le micro : identifiants TURN neufs à chaque appel
     const ice = api.serveursIce().then((r) => r?.iceServers ?? SERVEURS_ICE).catch(() => SERVEURS_ICE);
->>>>>>> 1770934527a33a2e8cb7113b956426b615134b65
     // Hors https (ex. téléphone sur http://192.168.x.x:5173), le navigateur cache micro et caméra
     if (!window.isSecureContext) {
       throw new Error('Les appels exigent une adresse sécurisée (https). Ouvrez CrimeTracker par son adresse https, puis réessayez.');
@@ -140,19 +116,11 @@ export default function AppelProvider({ children }) {
         audio: CONTRAINTES_AUDIO,
         video: video ? contraintesVideo('user') : false,
       });
-<<<<<<< HEAD
-    } catch {
-      throw new Error(video
-        ? 'Micro ou caméra refusé : autorisez-les pour ce site dans le navigateur, puis réessayez.'
-        : 'Micro refusé : autorisez le micro pour ce site dans le navigateur, puis réessayez.');
-    }
-=======
     } catch (err) {
       console.error('getUserMedia (appel) :', err?.name, err?.message);
       throw new Error(messageErreurMedia(err, video), { cause: err });
     }
     serveursIce.current = await ice;
->>>>>>> 1770934527a33a2e8cb7113b956426b615134b65
     setFluxLocal(local.current);
     if (video) {
       // Téléphone : caméra avant et arrière, on propose de basculer
@@ -162,11 +130,7 @@ export default function AppelProvider({ children }) {
   }
 
   const creerConnexion = useCallback(() => {
-<<<<<<< HEAD
-    const conn = new RTCPeerConnection({ iceServers: SERVEURS_ICE });
-=======
     const conn = new RTCPeerConnection({ iceServers: serveursIce.current ?? SERVEURS_ICE });
->>>>>>> 1770934527a33a2e8cb7113b956426b615134b65
     local.current.getTracks().forEach((piste) => conn.addTrack(piste, local.current));
     conn.onicecandidate = (e) => {
       if (e.candidate) signaler('call:signal', { data: { candidate: e.candidate.toJSON() } });
@@ -253,13 +217,9 @@ export default function AppelProvider({ children }) {
     sonnerie.current = window.setTimeout(() => {
       if (appelRef.current?.callId === callId && appelRef.current.phase === 'entrant') {
         signaler('call:refuse', { reason: 'sans-reponse' });
-<<<<<<< HEAD
-        terminer(`Appel manqué de ${nomDe(appelRef.current.agent)}.`);
-=======
         const manque = appelRef.current;
         terminer(`Appel manqué de ${nomDe(manque.agent)}.`);
         setRappel({ agent: manque.agent, video: manque.video });
->>>>>>> 1770934527a33a2e8cb7113b956426b615134b65
       }
     }, DELAI_SONNERIE);
   }, [socket, changerAppel, signaler, terminer]));
@@ -317,10 +277,7 @@ export default function AppelProvider({ children }) {
     const a = appelRef.current;
     if (!a || a.callId !== callId) return;
     terminer(a.phase === 'entrant' ? `Appel manqué de ${nomDe(a.agent)}.` : `${nomDe(a.agent)} a raccroché.`);
-<<<<<<< HEAD
-=======
     if (a.phase === 'entrant') setRappel({ agent: a.agent, video: a.video });
->>>>>>> 1770934527a33a2e8cb7113b956426b615134b65
   }, [terminer]));
 
   // Décroché ou refusé dans un autre onglet : celui-ci arrête de sonner
@@ -353,11 +310,6 @@ export default function AppelProvider({ children }) {
   // Les messages de fin d'appel disparaissent seuls
   useEffect(() => {
     if (!avis) return undefined;
-<<<<<<< HEAD
-    const minuterie = window.setTimeout(() => setAvis(''), DUREE_AVIS);
-    return () => window.clearTimeout(minuterie);
-  }, [avis]);
-=======
     const minuterie = window.setTimeout(() => { setAvis(''); setRappel(null); }, rappel ? DUREE_AVIS_RAPPEL : DUREE_AVIS);
     return () => window.clearTimeout(minuterie);
   }, [avis, rappel]);
@@ -368,7 +320,6 @@ export default function AppelProvider({ children }) {
     if (phase !== 'entrant' && phase !== 'sortant') return undefined;
     return jouerSonnerie(phase);
   }, [phase]);
->>>>>>> 1770934527a33a2e8cb7113b956426b615134b65
 
   function basculerMicro() {
     local.current?.getAudioTracks().forEach((piste) => { piste.enabled = !micro; });
@@ -466,9 +417,6 @@ export default function AppelProvider({ children }) {
         </section>
       )}
 
-<<<<<<< HEAD
-      {avis && <p className="appel-avis" role="status">{avis}</p>}
-=======
       {avis && (
         <p className="appel-avis" role="status">
           {avis}
@@ -483,7 +431,6 @@ export default function AppelProvider({ children }) {
           )}
         </p>
       )}
->>>>>>> 1770934527a33a2e8cb7113b956426b615134b65
     </AppelContext.Provider>
   );
 }

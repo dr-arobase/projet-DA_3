@@ -4,13 +4,12 @@ import {
   COOKIE_NAME, CSRF_COOKIE_NAME, cookieOptions, csrfCookieOptions, readCookie,
 } from '../utils/session.js';
 import { createCsrfToken } from '../utils/csrf.js';
-<<<<<<< HEAD
 import { disconnectUser } from '../sockets/index.js';
-=======
 import * as auditLogModel from '../models/auditLog.model.js';
 import * as deuxFacteurs from '../services/deuxFacteurs.service.js';
 import { signToken, signDeuxiemeEtape, verifyDeuxiemeEtape } from '../utils/jwt.js';
 import * as userModel from '../models/user.model.js';
+import { getAccountAuthInfo } from '../utils/account-status.js';
 
 // Deuxième étape de connexion (double authentification) : un cookie httpOnly de 5 minutes, limité aux
 // routes /api/auth, prouve que le mot de passe (ou GitHub) est vérifié. La session n'est posée qu'après le code.
@@ -46,7 +45,6 @@ function erreurCode(res, error) {
   }
   return null;
 }
->>>>>>> main
 
 export const login = async (req, res) => {
   const { badge_number, password, se_souvenir } = req.body || {};
@@ -64,13 +62,8 @@ export const login = async (req, res) => {
       poserDeuxiemeEtape(res, data.user.id, seSouvenir);
       return res.json(DEUXIEME_ETAPE_REQUISE);
     }
-    // Le navigateur garde le jeton dans un cookie httpOnly ; il reste aussi dans
-<<<<<<< HEAD
-    // un cookie csrf distinct pour protéger les requêtes qui modifient les données.
-    const seSouvenir = se_souvenir === true || se_souvenir === 'true';
-    res.cookie(COOKIE_NAME, data.token, cookieOptions(seSouvenir));
-    res.cookie(CSRF_COOKIE_NAME, createCsrfToken(), csrfCookieOptions(seSouvenir));
-    // Le navigateur s'authentifie avec le cookie httpOnly; ne jamais exposer le jeton au JavaScript.
+    // Le jeton reste dans le cookie httpOnly et n'est jamais exposé dans le JSON du login.
+    poserSession(res, data.token, seSouvenir);
     const response = { ...data };
     delete response.token;
     return res.json(response);
@@ -83,13 +76,6 @@ export const login = async (req, res) => {
         console.error('Impossible de compter un échec de connexion:', rateLimitError);
         return res.status(500).json({ message: 'Erreur serveur' });
       }
-=======
-    // la réponse pour les clients sans cookie (Swagger, scripts, Socket.IO en Node).
-    poserSession(res, data.token, seSouvenir);
-    return res.json(data);
-  } catch (error) {
-    // Gestion des erreurs métiers renvoyées par le service
-    if (error.message === 'INVALID_CREDENTIALS') {
       // Journal d'audit (#100), pour toutes les connexions ratées, matricule connu ou non :
       // le même travail dans les deux cas ne révèle pas si le matricule existe (#90).
       // Sans attendre : une panne du journal ne doit pas changer la réponse.
@@ -100,7 +86,6 @@ export const login = async (req, res) => {
         target_id: null,
         details: { badge_number: String(badge_number).slice(0, 50), ip: req.ip },
       }).catch((err) => console.error('Journal d\'audit (connexion ratée) :', err.message));
->>>>>>> main
       return res.status(401).json({ message: 'Identifiants invalides ou compte inactif' });
     }
 
@@ -180,8 +165,15 @@ export const loginCode = async (req, res) => {
   try {
     await deuxFacteurs.verifier(etape.id, code);
     const user = await userModel.findById(etape.id);
-    if (!user || !user.is_active) throw new Error('INVALID_CREDENTIALS');
-    const token = signToken({ id: user.id, badge_number: user.badge_number, role: user.role, grade: user.grade });
+    const account = await getAccountAuthInfo(etape.id);
+    if (!user || !account?.is_active) throw new Error('INVALID_CREDENTIALS');
+    const token = signToken({
+      id: account.id,
+      badge_number: account.badge_number,
+      role: account.role,
+      grade: account.grade,
+      session_version: account.session_version,
+    });
     res.clearCookie(COOKIE_DEUXIEME_ETAPE, optionsDeuxiemeEtape());
     poserSession(res, token, etape.seSouvenir === true);
     return res.json({ message: 'Connexion réussie', user: await authService.getCurrentUser(user.id) });
