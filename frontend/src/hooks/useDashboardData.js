@@ -151,6 +151,7 @@ export default function useDashboardData() {
 
   return {
     erreur,
+    chargement: !charge && !erreur,
     stats: [
       // null : pas encore chargé (la page affiche « — »)
       { valeur: charge ? compteurs.recherches : null, libelle: 'Fiches actives' },

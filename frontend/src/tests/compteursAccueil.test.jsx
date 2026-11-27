@@ -34,10 +34,12 @@ describe('Compteurs de l\'accueil', () => {
 
     // Rien n'est arrivé : aucun compteur ne prétend valoir 0
     expect(result.current.stats.map((s) => s.valeur)).toEqual([null, null, null, null]);
+    expect(result.current.chargement).toBe(true);
 
     repondre();
     await waitFor(() => expect(result.current.stats[0].valeur).toBe(7));
     expect(result.current.stats.map((s) => s.valeur)).toEqual([7, 1, 3, 2]);
+    expect(result.current.chargement).toBe(false);
   });
 
   test('si l\'API ne répond pas : un message d\'erreur, et toujours pas de faux « 0 »', async () => {
