@@ -97,9 +97,13 @@ export default function Statistiques() {
             {evolution.map((semaine) => (
               <div className="evolution-semaine" key={semaine.label}>
                 <div className="evolution-barres">
-                  <span className="evolution-barre ajoutes" style={{ height: hauteurBarre(semaine.ajoutes) }} title={`${semaine.ajoutes} dossiers ajoutés`} />
-                  <span className="evolution-barre captures" style={{ height: hauteurBarre(semaine.captures) }} title={`${semaine.captures} dossiers capturés`} />
-                  <span className="evolution-barre alertes" style={{ height: hauteurBarre(semaine.alertes) }} title={`${semaine.alertes} alertes`} />
+                  {/* La valeur au-dessus de chaque barre : on lit les nombres sans dépendre des couleurs ni d'un axe */}
+                  {[['ajoutes', 'dossiers ajoutés'], ['captures', 'dossiers capturés'], ['alertes', 'alertes']].map(([cle, libelle]) => (
+                    <span key={cle} className="evolution-colonne">
+                      <small className="evolution-valeur">{semaine[cle]}</small>
+                      <span className={`evolution-barre ${cle}`} style={{ height: hauteurBarre(semaine[cle]) }} title={`${semaine[cle]} ${libelle}`} />
+                    </span>
+                  ))}
                 </div>
                 <small>{semaine.label}</small>
               </div>

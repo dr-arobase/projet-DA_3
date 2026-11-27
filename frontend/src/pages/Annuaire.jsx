@@ -138,7 +138,7 @@ export default function Annuaire() {
                           : <span className="registre-note">Hors ligne</span>}
                       </td>
                       <td className="annuaire-actions" data-label="Actions">
-                        {a.id === utilisateur.id ? <span className="registre-note">Vous</span> : (
+                        {a.id === utilisateur.id ? <span className="annuaire-vous">Vous</span> : (
                           <>
                             <Link className="registre-lien" to={`/messagerie?avec=${a.id}`}>Écrire</Link>
                             {/* Comme dans la messagerie : hors ligne aussi, ça sonne s'il se connecte pendant
