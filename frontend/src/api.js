@@ -90,6 +90,9 @@ export const listerCriminels = (params = {}) => requete(`/api/criminals?${qs(par
 
 export const lireCriminel = (id) => requete(`/api/criminals/${id}`);
 
+// Réactiver un dossier archivé (#221) : superviseur ou direction
+export const reactiverCriminel = (id) => requete(`/api/criminals/${id}/restore`, { method: 'POST' });
+
 export const creerCriminel = (dossier) => requete('/api/criminals', { method: 'POST', body: dossier });
 
 // version : celle du dossier affiché ; le serveur répond 409 si quelqu'un l'a modifié entre-temps

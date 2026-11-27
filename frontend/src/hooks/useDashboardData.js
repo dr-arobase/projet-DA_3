@@ -114,6 +114,8 @@ export default function useDashboardData() {
     const cle = `ajout:${c.id}`;
     if (evenementsCriminelsRecus.current.has(cle)) return;
     evenementsCriminelsRecus.current.add(cle);
+    // Réactivé après un archivage (#221) : un nouvel archivage doit de nouveau compter
+    evenementsCriminelsRecus.current.delete(`retrait:${c.id}`);
     ajouter(activiteAjout(c));
     ajusterCompteurs(null, c.status);
   }, [ajusterCompteurs]));
@@ -135,10 +137,12 @@ export default function useDashboardData() {
     const cle = `retrait:${id}`;
     if (evenementsCriminelsRecus.current.has(cle)) return;
     evenementsCriminelsRecus.current.add(cle);
+    // Archivé (#221) : s'il est réactivé, son retour doit de nouveau compter
+    evenementsCriminelsRecus.current.delete(`ajout:${id}`);
     ajusterCompteurs(status, null);
     ajouter({
       id: `retrait-${id}`, type: 'classee', date: new Date().toISOString(),
-      titre: `Fiche n° ${id} retirée du registre`, auteur: '—',
+      titre: `Fiche n° ${id} archivée`, auteur: '—',
     });
   }, [ajusterCompteurs]));
 

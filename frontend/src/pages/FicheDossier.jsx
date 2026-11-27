@@ -290,13 +290,13 @@ export default function FicheDossier() {
 
             {peutRetirer(utilisateur) && (
               <section className="carte fiche-carte fiche-danger">
-                <h2 className="fiche-titre">Retirer du registre</h2>
+                <h2 className="fiche-titre">Archiver le dossier</h2>
                 <div className="fiche-corps">
-                  <p>Le dossier et ses signalements sont supprimés pour tous les agents. L'action est inscrite au journal d'audit.</p>
+                  <p>Le dossier quitte le registre, la carte et les statistiques pour tous les agents, mais rien n'est effacé : un superviseur ou la direction peut le réactiver depuis « Archivés ». L'action est inscrite au journal d'audit.</p>
                   {confirmerRetrait ? (
                     <div className="fiche-confirmation">
                       <button type="button" className="registre-bouton-danger" onClick={retirer} disabled={!modifiable}>
-                        {enCours ? 'Retrait…' : 'Confirmer le retrait'}
+                        {enCours ? 'Archivage…' : 'Confirmer l\'archivage'}
                       </button>
                       <button type="button" className="registre-lien" onClick={() => setConfirmerRetrait(false)} disabled={enCours}>
                         Annuler
@@ -304,7 +304,7 @@ export default function FicheDossier() {
                     </div>
                   ) : (
                     <button type="button" className="registre-bouton-danger" onClick={() => setConfirmerRetrait(true)} disabled={!modifiable}>
-                      Retirer ce dossier
+                      Archiver ce dossier
                     </button>
                   )}
                 </div>
