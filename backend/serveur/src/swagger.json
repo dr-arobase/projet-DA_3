@@ -415,6 +415,13 @@
             "in": "query",
             "required": false,
             "schema": { "$ref": "#/components/schemas/CriminalStatus" }
+          },
+          {
+            "name": "archived",
+            "in": "query",
+            "required": false,
+            "description": "true : les dossiers archivés (#221), les derniers archivés en premier. Réservé aux rôles `superviseur` et `direction` (403 sinon).",
+            "schema": { "type": "string", "enum": ["true", "false"] }
           }
         ]
       },
@@ -510,18 +517,46 @@
       },
       "delete": {
         "tags": ["Criminals"],
-        "summary": "Retirer un dossier",
-        "description": "Supprime le dossier, l'inscrit au journal d'audit et diffuse `criminal:removed`.\n\n**Rôle requis :** `superviseur`",
+        "summary": "Retirer (archiver) un dossier",
+        "description": "Archive le dossier (#221) : il quitte le registre, la carte et les statistiques, mais rien n'est effacé et il peut être réactivé. Inscrit `CRIMINAL_ARCHIVED` au journal d'audit et diffuse `criminal:removed`.\n\n**Rôle requis :** `superviseur`",
         "responses": {
           "200": {
-            "description": "Dossier retiré",
+            "description": "Dossier archivé",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "message": { "type": "string", "example": "Dossier retiré avec succès" },
+                    "message": { "type": "string", "example": "Dossier archivé : il peut être réactivé depuis les archives" },
                     "id": { "type": "integer", "example": 1 }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
+    "/api/criminals/{id}/restore": {
+      "parameters": [{ "$ref": "#/components/parameters/Id" }],
+      "post": {
+        "tags": ["Criminals"],
+        "summary": "Réactiver un dossier archivé",
+        "description": "Remet un dossier archivé dans le registre, tel qu'il était (#221). Inscrit `CRIMINAL_RESTORED` au journal d'audit et diffuse `criminal:added`.\n\n**Rôle requis :** `superviseur`",
+        "responses": {
+          "200": {
+            "description": "Dossier réactivé",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": { "type": "string", "example": "Dossier réactivé" },
+                    "criminal": { "$ref": "#/components/schemas/Criminal" }
                   }
                 }
               }

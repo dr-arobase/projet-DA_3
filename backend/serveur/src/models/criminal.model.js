@@ -6,18 +6,21 @@ const SELECT_WITH_NAMES = `
     c.id, c.first_name, c.last_name, c.date_of_birth, c.nationality,
     c.photo_url, c.status, c.description, c.crimes, c.version,
     c.last_known_address, c.latitude, c.longitude,
-    c.added_at, c.updated_at,
+    c.added_at, c.updated_at, c.archived_at,
     (au.first_name || ' ' || au.last_name) AS added_by,
-    (uu.first_name || ' ' || uu.last_name) AS updated_by
+    (uu.first_name || ' ' || uu.last_name) AS updated_by,
+    (ab.first_name || ' ' || ab.last_name) AS archived_by
   FROM criminal c
   LEFT JOIN app_user au ON c.added_by = au.id
   LEFT JOIN app_user uu ON c.updated_by = uu.id
+  LEFT JOIN app_user ab ON c.archived_by = ab.id
 `;
 
 // Filtres communs à la liste et au comptage : statut exact, et recherche par nom
 // (prénom nom ou nom prénom, sans tenir compte des majuscules)
-function buildFilters({ status, search } = {}) {
-  const conditions = [];
+// archived : la liste des dossiers archivés (#221) au lieu de ceux en cours
+function buildFilters({ status, search, archived = false } = {}) {
+  const conditions = [archived ? 'c.archived_at IS NOT NULL' : 'c.archived_at IS NULL'];
   const params = [];
 
   if (status) {
@@ -36,23 +39,29 @@ function buildFilters({ status, search } = {}) {
 }
 
 // Récupérer les criminels avec pagination, filtre optionnel sur le statut et recherche par nom
-export const findAll = async ({ limit = 10, offset = 0, status, search } = {}) => {
-  const { where, params } = buildFilters({ status, search });
-  const query = `${SELECT_WITH_NAMES}${where} ORDER BY c.added_at DESC LIMIT $${params.length + 1} OFFSET $${params.length + 2}`;
+export const findAll = async ({ limit = 10, offset = 0, status, search, archived = false } = {}) => {
+  const { where, params } = buildFilters({ status, search, archived });
+  // Les archives : les dernières archivées en premier
+  const ordre = archived ? 'c.archived_at DESC' : 'c.added_at DESC';
+  const query = `${SELECT_WITH_NAMES}${where} ORDER BY ${ordre} LIMIT $${params.length + 1} OFFSET $${params.length + 2}`;
 
   const result = await pool.query(query, [...params, limit, offset]);
   return result.rows;
 };
 
 // Compter les criminels (pour le nombre total de pages), avec les mêmes filtres
-export const countAll = async ({ status, search } = {}) => {
-  const { where, params } = buildFilters({ status, search });
+export const countAll = async ({ status, search, archived = false } = {}) => {
+  const { where, params } = buildFilters({ status, search, archived });
   const result = await pool.query(`SELECT COUNT(*) FROM criminal c${where}`, params);
   return parseInt(result.rows[0].count, 10);
 };
 
-export const findById = async (id) => {
-  const result = await pool.query(`${SELECT_WITH_NAMES} WHERE c.id = $1`, [id]);
+export const findById = async (id, { includeArchived = false } = {}) => {
+  // Un dossier archivé n'existe plus pour le registre (404), sauf pour le réactiver
+  const result = await pool.query(
+    `${SELECT_WITH_NAMES} WHERE c.id = $1${includeArchived ? '' : ' AND c.archived_at IS NULL'}`,
+    [id]
+  );
   return result.rows[0] || null;
 };
 
@@ -110,7 +119,7 @@ export const update = async (id, { changes, effacer_photo, updated_by }, expecte
     WITH before AS (SELECT status AS previous_status FROM criminal WHERE id = $${idParam})
     UPDATE criminal
     SET ${sets.join(',\n        ')}
-    WHERE id = $${idParam} AND version = $${versionParam}
+    WHERE id = $${idParam} AND version = $${versionParam} AND archived_at IS NULL
     RETURNING criminal.*, (SELECT previous_status FROM before) AS previous_status
   `;
   const result = await pool.query(query, values);
@@ -126,7 +135,7 @@ export const updateStatus = async (id, status, expectedVersion, updated_by) => {
     UPDATE criminal
     SET status = $1,
         updated_by = $2
-    WHERE id = $3 AND version = $4
+    WHERE id = $3 AND version = $4 AND archived_at IS NULL
     RETURNING criminal.*, (SELECT previous_status FROM before) AS previous_status
   `;
   const result = await pool.query(query, [status, updated_by, id, expectedVersion]);
@@ -139,7 +148,7 @@ export const setAddress = async (id, { last_known_address, latitude, longitude, 
     `WITH before AS (SELECT status AS previous_status FROM criminal WHERE id = $5)
      UPDATE criminal
      SET last_known_address = $1, latitude = $2, longitude = $3, updated_by = $4
-     WHERE id = $5
+     WHERE id = $5 AND archived_at IS NULL
      RETURNING criminal.id, (SELECT previous_status FROM before) AS previous_status`,
     [last_known_address || null, latitude ?? null, longitude ?? null, updated_by, id]
   );
@@ -149,13 +158,29 @@ export const setAddress = async (id, { last_known_address, latitude, longitude, 
 // Photo du dossier : chemin de l'image, ou null pour l'effacer
 export const setPhoto = async (id, photo_url, updated_by) => {
   const result = await pool.query(
-    'UPDATE criminal SET photo_url = $1, updated_by = $2 WHERE id = $3 RETURNING id',
+    'UPDATE criminal SET photo_url = $1, updated_by = $2 WHERE id = $3 AND archived_at IS NULL RETURNING id',
     [photo_url, updated_by, id]
   );
   return result.rows[0] || null;
 };
 
-export const remove = async (id) => {
-  const result = await pool.query('DELETE FROM criminal WHERE id = $1 RETURNING id, status', [id]);
+// Retirer = archiver (#221) : rien n'est effacé, les signalements restent liés au dossier.
+// null si le dossier n'existe pas ou est déjà archivé.
+export const archive = async (id, archived_by) => {
+  const result = await pool.query(
+    `UPDATE criminal SET archived_at = now(), archived_by = $2, updated_by = $2
+     WHERE id = $1 AND archived_at IS NULL RETURNING id, status`,
+    [id, archived_by]
+  );
+  return result.rows[0] || null;
+};
+
+// Réactiver un dossier archivé. null s'il n'existe pas ou n'est pas archivé.
+export const restore = async (id, restored_by) => {
+  const result = await pool.query(
+    `UPDATE criminal SET archived_at = NULL, archived_by = NULL, updated_by = $2
+     WHERE id = $1 AND archived_at IS NOT NULL RETURNING id, status`,
+    [id, restored_by]
+  );
   return result.rows[0] || null;
 };
