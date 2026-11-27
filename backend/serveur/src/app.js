@@ -15,6 +15,7 @@ import auditLogsRoutes from './routes/auditLogs.routes.js';
 import messagesRoutes from './routes/messages.routes.js';
 import geocodeRoutes from './routes/geocode.routes.js';
 import turnRoutes from './routes/turn.routes.js';
+import statsRoutes from './routes/stats.routes.js';
 
 // Import des middlewares globaux
 import { errorHandler } from './middleware/error.middleware.js';
@@ -59,6 +60,7 @@ app.use('/api/audit-logs', auditLogsRoutes);
 app.use('/api/messages', messagesRoutes);
 app.use('/api/geocode', geocodeRoutes);
 app.use('/api/turn', turnRoutes);
+app.use('/api/stats', statsRoutes);
 
 // Fichiers envoyés (photos de profil) : réservés aux agents connectés.
 // Le navigateur envoie le cookie de session tout seul pour les <img> de même origine.

@@ -364,6 +364,21 @@ describeDb('Intégration PostgreSQL', () => {
       await request(app).delete(`/api/criminals/${criminalId}`).set('Authorization', bearer('superviseur'));
     });
 
+    // M35 : le SQL des statistiques tourne vraiment sur PostgreSQL, pour chaque période
+    test.each(['7', '30', 'tout'])('GET /api/stats?periode=%s : les cinq statistiques, sans dossier archivé', async (periode) => {
+      const res = await request(app).get(`/api/stats?periode=${periode}`).set('Authorization', bearer('policier'));
+
+      expect(res.status).toBe(200);
+      expect(res.body.periode).toBe(periode);
+      expect(res.body.evolution.points.length).toBeGreaterThan(0);
+      expect(res.body.evolution.points[0]).toEqual(expect.objectContaining({
+        ajoutes: expect.any(Number), captures: expect.any(Number), alertes: expect.any(Number), signalements: expect.any(Number),
+      }));
+      if (periode === '7') expect(res.body.evolution.points).toHaveLength(7);
+      expect(res.body.delaiCapture).toEqual(expect.objectContaining({ nombre: expect.any(Number) }));
+      for (const liste of ['lieux', 'crimes', 'agents']) expect(Array.isArray(res.body[liste])).toBe(true);
+    });
+
     test('GET /api/audit-logs (direction) contient les actions sensibles', async () => {
       await pool.query("UPDATE app_user SET role = 'direction' WHERE id = $1", [userId]);
       const res = await request(app)

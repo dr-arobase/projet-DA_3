@@ -868,6 +868,79 @@
         }
       }
     },
+    "/api/stats": {
+      "get": {
+        "tags": ["Statistiques"],
+        "summary": "Statistiques du registre (M35)",
+        "description": "Toutes les statistiques en un appel, calculées en SQL, sans les dossiers archivés : évolution (dossiers ajoutés, captures, alertes, signalements) par jour sur 7 jours ou par semaine sur 30 jours ou depuis le début, délai moyen de capture, 5 lieux les plus signalés, répartition par crime, 5 agents les plus actifs.\n\n**Rôle requis :** `policier`",
+        "parameters": [
+          {
+            "name": "periode",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "enum": ["7", "30", "tout"], "default": "30" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Statistiques de la période",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "periode": { "type": "string", "example": "30" },
+                    "evolution": {
+                      "type": "object",
+                      "properties": {
+                        "pas": { "type": "string", "enum": ["jour", "semaine"] },
+                        "points": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "debut": { "type": "string", "example": "2026-11-23" },
+                              "ajoutes": { "type": "integer" },
+                              "captures": { "type": "integer" },
+                              "alertes": { "type": "integer" },
+                              "signalements": { "type": "integer" }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "delaiCapture": {
+                      "type": "object",
+                      "properties": {
+                        "jours": { "type": "number", "nullable": true, "example": 4.5 },
+                        "nombre": { "type": "integer", "example": 2 }
+                      }
+                    },
+                    "lieux": { "type": "array", "items": { "type": "object", "properties": { "lieu": { "type": "string" }, "nombre": { "type": "integer" } } } },
+                    "crimes": { "type": "array", "items": { "type": "object", "properties": { "crime": { "type": "string" }, "nombre": { "type": "integer" } } } },
+                    "agents": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "agent": { "type": "string" },
+                          "ajoutes": { "type": "integer" },
+                          "captures": { "type": "integer" },
+                          "signalements": { "type": "integer" }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
     "/api/audit-logs": {
       "get": {
         "tags": ["Audit"],
