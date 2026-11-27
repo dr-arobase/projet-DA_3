@@ -20,6 +20,10 @@ function ilYA(date) {
 }
 
 const estAujourdhui = (date) => new Date(date).toDateString() === new Date().toDateString();
+// Le bandeau « Urgent » de l'accueil : seulement une alerte des dernières 24 h. Une alerte du 6 novembre,
+// affichée le 27 avec sa seule heure, passait pour une alerte qui venait de sortir (essai du 27 novembre).
+export const DUREE_BANDEAU_URGENT = 24 * 60 * 60 * 1000;
+const estRecente = (date, maintenant = Date.now()) => maintenant - new Date(date).getTime() < DUREE_BANDEAU_URGENT;
 
 const activiteAlerte = (a) => ({
   id: `alerte-${a.id}`, type: 'alerte', date: a.created_at,
@@ -147,7 +151,7 @@ export default function useDashboardData() {
   }, []));
 
   const derniere = alertes.find((a) => a.severity === 'info');
-  const urgente = alertes.find((a) => a.severity === 'urgent');
+  const urgente = alertes.find((a) => a.severity === 'urgent' && estRecente(a.created_at));
 
   return {
     erreur,

@@ -42,6 +42,23 @@ describe('Compteurs de l\'accueil', () => {
     expect(result.current.chargement).toBe(false);
   });
 
+  test('bandeau « Urgent » : seulement une alerte des dernières 24 h, pas une vieille alerte', async () => {
+    const ilYa = (heures) => new Date(Date.now() - heures * 3600 * 1000).toISOString();
+    api.listerCriminels.mockResolvedValue({ total: 0, data: [] });
+    const avec = (alertes) => api.listerAlertes.mockImplementation(async ({ severity } = {}) => (
+      severity ? { total: 0, data: [] } : { data: alertes }));
+
+    avec([{ id: 1, severity: 'urgent', message: 'Communiqué du 6 novembre', created_at: ilYa(20 * 24) }]);
+    const vieille = renderHook(() => useDashboardData(), { wrapper: avecTempsReel });
+    await waitFor(() => expect(vieille.result.current.chargement).toBe(false));
+    expect(vieille.result.current.alerteUrgente).toBeFalsy();
+    vieille.unmount();
+
+    avec([{ id: 2, severity: 'urgent', message: 'Suspect armé rue Masson', created_at: ilYa(2) }]);
+    const recente = renderHook(() => useDashboardData(), { wrapper: avecTempsReel });
+    await waitFor(() => expect(recente.result.current.alerteUrgente?.message).toBe('Suspect armé rue Masson'));
+  });
+
   test('si l\'API ne répond pas : un message d\'erreur, et toujours pas de faux « 0 »', async () => {
     api.listerCriminels.mockRejectedValue(new Error('Serveur injoignable'));
     api.listerAlertes.mockRejectedValue(new Error('Serveur injoignable'));
