@@ -14,6 +14,9 @@ import '../styles/registre.css';
 // et retrait par un superviseur (#7)
 export default function FicheDossier() {
   const { id } = useParams();
+  // /personnes-recherchees/abc : page « Dossier introuvable », sans appeler l'API (rapport de tests du 27 novembre :
+  // une page blanche avec l'erreur brute « criminal_id doit être un identifiant numérique »)
+  const idValide = /^[1-9]d{0,9}$/.test(id ?? '');
   const navigate = useNavigate();
   const { utilisateur } = useAuth();
   const location = useLocation();
@@ -43,15 +46,17 @@ export default function FicheDossier() {
   }, []);
 
   useEffect(() => {
+    if (!idValide) return;
     setDossier(null);
     setIntrouvable(false);
     setRetireParAutre(false);
     api.lireCriminel(id)
       .then(afficher)
       .catch((err) => (err.status === 404 ? setIntrouvable(true) : setErreur(err.message)));
-  }, [id, afficher]);
+  }, [id, idValide, afficher]);
 
   useEffect(() => {
+    if (!idValide) return;
     setSignalementsVisibles(null);
     api.listerSignalementsDossier(id)
       .then((liste) => { setSignalements(liste); setSignalementsVisibles(true); })
@@ -59,7 +64,7 @@ export default function FicheDossier() {
         setSignalementsVisibles(false);
         if (err.status !== 403) setErreur(err.message);
       });
-  }, [id]);
+  }, [id, idValide]);
 
   // Temps réel : la fiche suit les changements faits par les autres agents
   useEvenement('criminal:updated', useCallback((c) => {
@@ -137,7 +142,7 @@ export default function FicheDossier() {
     }
   }
 
-  if (introuvable) {
+  if (introuvable || !idValide) {
     return (
       <div className="page page-vide">
         <h1>Dossier introuvable</h1>
