@@ -105,11 +105,7 @@ Pour lancer la même vérification en local : `npm run verifier` à la racine. L
 
 ## Ce qui est simulé
 
-Une ligne par béquille qui reste, avec ce qui la remplacerait. La même mention est visible à l'écran.
-
-| Béquille | Où, à l'écran | Ce qui la remplacerait |
-|---|---|---|
-| Mot de passe oublié : pas de réinitialisation; l'écran dit « Adressez-vous à votre superviseur » | Page de connexion | La direction donne un mot de passe temporaire à changer à la connexion suivante |
+**Rien n'est simulé.** La dernière béquille, le mot de passe oublié, est remplacée depuis le 2 décembre : la page de connexion dit « Adressez-vous à votre superviseur », et le superviseur (pour un policier) ou la direction (pour tout compte) clique « Réinitialiser le mot de passe » dans Utilisateurs. L'agent reçoit un mot de passe temporaire, affiché une seule fois, et doit en choisir un nouveau à sa connexion suivante avant d'accéder à quoi que ce soit.
 
 Les dossiers, signalements et diffusions du site en ligne sont **fictifs** (noms inventés, `backend/serveur/database/demo.sql`) : aucune vraie personne, aucun lien avec une vraie base policière.
 
@@ -122,7 +118,9 @@ Tout le reste est réel et lit ou écrit dans la base, avec mise à jour en temp
 - les alertes (diffusées par tous les agents) et les communiqués (superviseurs et direction), sans limite de longueur, modifiables (mention « modifié ») et retirables : une diffusion retirée passe dans « Retirées » et peut être remise;
 - l'annuaire (agents connectés pour tous, annuaire complet pour les superviseurs et la direction);
 - les statistiques (dossiers par statut, taux de capture, évolution par semaine, alertes, agents connectés);
-- la gestion des utilisateurs (création, désactivation, réactivation; promotion et réinitialisation de la double authentification par la direction);
+- la gestion des utilisateurs (création, désactivation, réactivation, réinitialisation du mot de passe; promotion et réinitialisation de la double authentification par la direction);
+- le registre avec archivage : un dossier retiré est archivé et peut être réactivé;
+- les statistiques par période (délai moyen de capture, lieux les plus signalés, crimes, agents les plus actifs);
 - la double authentification facultative (application d'authentification, codes de secours) pour tous les comptes;
 - la messagerie privée et de groupe (reçue en direct, non-lus, accusé « Lu », pièces jointes, messages vocaux) et les appels audio et vidéo;
 - la carte des signalements terrain (OpenStreetMap; un clic sur la carte place un nouveau signalement).

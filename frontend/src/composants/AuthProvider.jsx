@@ -48,6 +48,14 @@ export default function AuthProvider({ children }) {
     };
   }, [idAffiche]);
 
+  // Une session ouverte avant la réinitialisation du mot de passe : l'API répond MOT_DE_PASSE_A_CHANGER,
+  // on relit le profil (mdp_temporaire) et l'écran de changement s'affiche à la place de l'application.
+  useEffect(() => {
+    const relire = () => api.moi().then(({ user }) => mettreAJourUtilisateur(user)).catch(() => {});
+    window.addEventListener('crimetracker:mot-de-passe-a-changer', relire);
+    return () => window.removeEventListener('crimetracker:mot-de-passe-a-changer', relire);
+  }, []);
+
   // Retourne { deuxFacteurs: true } quand le code de double authentification est demandé :
   // le serveur n'a pas encore posé de session.
   async function seConnecter(matricule, motDePasse, seSouvenir) {

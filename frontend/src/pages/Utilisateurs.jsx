@@ -31,6 +31,8 @@ export default function Utilisateurs() {
   const [confirmation, setConfirmation] = useState(null);
   // Direction : réinitialiser la double authentification d'un agent qui a perdu son téléphone
   const [reinitialisation, setReinitialisation] = useState(null);
+  // Mot de passe oublié : { agent } à confirmer, puis { agent, motDePasse } montré une seule fois
+  const [motDePasseOublie, setMotDePasseOublie] = useState(null);
   const [recherche, setRecherche] = useState('');
   const [filtreRole, setFiltreRole] = useState('');
   const [filtreEtat, setFiltreEtat] = useState('');
@@ -85,6 +87,22 @@ export default function Utilisateurs() {
       setConfirmation(null);
       setMessage({ type: 'succes', texte: `Compte de ${nomAgent(user)} ${user.is_active ? 'réactivé' : 'désactivé'}.` });
     } catch (err) {
+      setMessage({ type: 'erreur', texte: err.message });
+    }
+  }
+
+  // Direction : tout compte; superviseur : les policiers. Jamais son propre compte, ni un compte GitHub
+  // (il n'a pas de mot de passe : son matricule commence par GH-).
+  const peutReinitialiserMdp = (a) => a.id !== utilisateur.id && a.is_active && !a.badge_number?.startsWith('GH-')
+    && (utilisateur.role === 'direction' || (utilisateur.role === 'superviseur' && a.role === 'policier'));
+
+  async function reinitialiserMdp(agent) {
+    try {
+      const { mot_de_passe_temporaire: motDePasse } = await api.reinitialiserMotDePasse(agent.id);
+      remplacer({ ...agent, mdp_temporaire: true });
+      setMotDePasseOublie({ agent, motDePasse });
+    } catch (err) {
+      setMotDePasseOublie(null);
       setMessage({ type: 'erreur', texte: err.message });
     }
   }
@@ -235,6 +253,11 @@ export default function Utilisateurs() {
                           {a.is_active ? 'Désactiver' : 'Réactiver'}
                         </button>
                       )}
+                      {peutReinitialiserMdp(a) && (
+                        <button type="button" className="registre-lien" onClick={() => setMotDePasseOublie({ agent: a })}>
+                          Réinitialiser le mot de passe
+                        </button>
+                      )}
                       {peutPromouvoir && a.totp_active && a.id !== utilisateur.id && (
                         <button type="button" className="registre-lien" onClick={() => setReinitialisation(a)}>
                           Réinitialiser la double authentification
@@ -264,6 +287,40 @@ export default function Utilisateurs() {
           </nav>
         )}
       </div>
+      {motDePasseOublie && (
+        <div className="fenetre-confirmation" role="dialog" aria-modal="true" aria-labelledby="mdp-titre">
+          <div className="carte">
+            {motDePasseOublie.motDePasse ? (
+              <>
+                <h2 id="mdp-titre">Mot de passe temporaire de {nomAgent(motDePasseOublie.agent)}</h2>
+                <p className="mdp-temporaire" aria-label="Mot de passe temporaire">{motDePasseOublie.motDePasse}</p>
+                <p>
+                  Donnez-le à l'agent en personne ou par téléphone, jamais par la messagerie. Il n'est affiché
+                  qu'<strong>une seule fois</strong>. À sa prochaine connexion, l'agent devra en choisir un nouveau.
+                </p>
+                <div className="formulaire-actions">
+                  <button type="button" className="registre-lien" onClick={() => navigator.clipboard?.writeText(motDePasseOublie.motDePasse).catch(() => {})}>
+                    Copier
+                  </button>
+                  <button type="button" className="registre-bouton-principal" onClick={() => setMotDePasseOublie(null)}>C'est noté</button>
+                </div>
+              </>
+            ) : (
+              <>
+                <h2 id="mdp-titre">Réinitialiser le mot de passe ?</h2>
+                <p>
+                  {nomAgent(motDePasseOublie.agent)} a oublié son mot de passe : un mot de passe temporaire va être créé.
+                  Ses sessions ouvertes devront le changer avant de continuer. L'action est inscrite au journal d'audit.
+                </p>
+                <div className="formulaire-actions">
+                  <button type="button" className="registre-lien" onClick={() => setMotDePasseOublie(null)}>Annuler</button>
+                  <button type="button" className="registre-bouton-danger" onClick={() => reinitialiserMdp(motDePasseOublie.agent)}>Réinitialiser</button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
       {reinitialisation && (
         <div className="fenetre-confirmation" role="dialog" aria-modal="true" aria-labelledby="reinitialisation-titre">
           <div className="carte">

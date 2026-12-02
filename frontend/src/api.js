@@ -43,6 +43,10 @@ export async function requete(chemin, { method = 'GET', body } = {}) {
       && !chemin.startsWith('/api/auth/github')) {
       window.location.assign('/connexion');
     }
+    // Mot de passe temporaire (réinitialisé par un superviseur) : l'interface montre l'écran pour en choisir un
+    if (reponse.status === 403 && donnees.code === 'MOT_DE_PASSE_A_CHANGER') {
+      window.dispatchEvent(new Event('crimetracker:mot-de-passe-a-changer'));
+    }
     // Réponse vide en 5xx : en développement, le proxy Vite renvoie 500 quand le backend est arrêté
     const parDefaut = reponse.status >= 500
       ? 'Erreur serveur. Vérifiez que le backend est démarré.'
@@ -73,6 +77,10 @@ export const reinitialiserDeuxFacteurs = (id) => requete(`/api/users/${id}/2fa/r
 export const deconnexion = () => requete('/api/auth/logout', { method: 'POST' });
 
 export const moi = () => requete('/api/auth/me');
+
+// Mot de passe oublié : la direction (tout compte) ou un superviseur (policiers) donne un mot de passe temporaire
+export const reinitialiserMotDePasse = (id) =>
+  requete(`/api/users/${id}/password/reinitialiser`, { method: 'POST' });
 
 export const changerMotDePasse = (old_password, new_password) =>
   requete('/api/auth/change-password', { method: 'POST', body: { old_password, new_password } });
