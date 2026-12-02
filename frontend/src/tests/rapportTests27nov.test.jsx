@@ -38,6 +38,22 @@ describe('1. Adresse de dossier qui n\'est pas un nombre', () => {
     expect(api.lireCriminel).not.toHaveBeenCalled();
     expect(api.listerSignalementsDossier).not.toHaveBeenCalled();
   });
+
+  test.each(['7', '261', '1048'])('/personnes-recherchees/%s : un vrai numéro charge le dossier', async (id) => {
+    api.lireCriminel.mockReturnValue(new Promise(() => {}));
+    api.listerSignalementsDossier.mockReturnValue(new Promise(() => {}));
+    render(
+      <AuthContext.Provider value={{ utilisateur: { id: 1, role: 'direction' } }}>
+        <TempsReelContext.Provider value={{ socket: null }}>
+          <MemoryRouter initialEntries={[`/personnes-recherchees/${id}`]}>
+            <Routes><Route path="/personnes-recherchees/:id" element={<FicheDossier />} /></Routes>
+          </MemoryRouter>
+        </TempsReelContext.Provider>
+      </AuthContext.Provider>
+    );
+    expect(screen.queryByRole('heading', { name: 'Dossier introuvable' })).not.toBeInTheDocument();
+    expect(api.lireCriminel).toHaveBeenCalledWith(id);
+  });
 });
 
 describe('2. Erreur de date « fantôme »', () => {

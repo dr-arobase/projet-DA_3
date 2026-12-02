@@ -16,7 +16,7 @@ export default function FicheDossier() {
   const { id } = useParams();
   // /personnes-recherchees/abc : page « Dossier introuvable », sans appeler l'API (rapport de tests du 27 novembre :
   // une page blanche avec l'erreur brute « criminal_id doit être un identifiant numérique »)
-  const idValide = /^[1-9]d{0,9}$/.test(id ?? '');
+  const idValide = /^[1-9]\d{0,9}$/.test(id ?? '');
   const navigate = useNavigate();
   const { utilisateur } = useAuth();
   const location = useLocation();
