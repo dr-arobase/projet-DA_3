@@ -74,6 +74,8 @@ export default function registerSockets(server, { pingInterval = PING_INTERVAL, 
       const decoded = verifyToken(token);
       const account = await getAccountAuthInfo(decoded.id);
       if (!account?.is_active) throw new Error('Compte désactivé');
+      // Mot de passe temporaire : pas de temps réel avant d'en avoir choisi un nouveau
+      if (account.mdp_temporaire) throw new Error('Mot de passe à changer');
       socket.user = {
         id: account.id,
         badge_number: account.badge_number,

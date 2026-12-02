@@ -81,7 +81,7 @@ describe('verifyToken', () => {
     expect(res.status).not.toHaveBeenCalled();
     expect(req.user).toMatchObject({ id: 3, role: 'policier' });
     expect(query).toHaveBeenCalledWith(
-      'SELECT id, badge_number, role, grade, is_active FROM app_user WHERE id = $1',
+      'SELECT id, badge_number, role, grade, is_active, mdp_temporaire FROM app_user WHERE id = $1',
       [3]
     );
   });

@@ -1045,6 +1045,35 @@
         }
       }
     },
+    "/api/users/{id}/password/reinitialiser": {
+      "parameters": [{ "$ref": "#/components/parameters/Id" }],
+      "post": {
+        "tags": ["Users"],
+        "summary": "Mot de passe oublié : réinitialiser le mot de passe d'un agent",
+        "description": "Génère un mot de passe temporaire, renvoyé une seule fois. À sa prochaine connexion, l'agent doit en choisir un nouveau : d'ici là, l'API ne lui permet que `POST /api/auth/change-password`, `GET /api/auth/me` et `POST /api/auth/logout` (403 `MOT_DE_PASSE_A_CHANGER`). Ses connexions temps réel sont fermées. Inscrit `PASSWORD_RESET` au journal d'audit.\n\n**Rôle requis :** `superviseur` pour un policier, `direction` pour tout compte; jamais son propre compte.",
+        "responses": {
+          "200": {
+            "description": "Mot de passe temporaire",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": { "type": "string" },
+                    "mot_de_passe_temporaire": { "type": "string", "example": "Kq7m-Xa3P-tR9w" }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "description": "Compte GitHub (sans mot de passe) ou compte désactivé" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
     "/api/users/{id}/2fa/reinitialiser": {
       "post": {
         "tags": [
