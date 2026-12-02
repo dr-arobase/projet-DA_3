@@ -9,7 +9,7 @@ import path from 'node:path';
 export const loginUser = async (badge_number, password) => {
   // 1. Recherche de l'utilisateur actif dans app_user
   const result = await db.query(
-    'SELECT id, first_name, last_name, badge_number, password_hash, role, grade, avatar_url, totp_active FROM app_user WHERE badge_number = $1 AND is_active = true',
+    'SELECT id, first_name, last_name, badge_number, password_hash, role, grade, avatar_url, totp_active, mdp_temporaire FROM app_user WHERE badge_number = $1 AND is_active = true',
     [badge_number]
   );
 
@@ -48,7 +48,9 @@ export const loginUser = async (badge_number, password) => {
       role: user.role,
       grade: user.grade,
       avatar_url: user.avatar_url ?? null,
-      totp_active: user.totp_active === true
+      totp_active: user.totp_active === true,
+      // Mot de passe donné par un superviseur : l'interface demande d'en choisir un nouveau
+      mdp_temporaire: user.mdp_temporaire === true
     }
   };
 };
@@ -102,8 +104,8 @@ export const getCurrentUser = async (userId) => {
   return publicProfile(user);
 };
 
-const publicProfile = ({ id, first_name, last_name, badge_number, email, role, grade, avatar_url, created_at, totp_active }) =>
-  ({ id, first_name, last_name, badge_number, email, role, grade, avatar_url, created_at, totp_active: totp_active === true });
+const publicProfile = ({ id, first_name, last_name, badge_number, email, role, grade, avatar_url, created_at, totp_active, mdp_temporaire }) =>
+  ({ id, first_name, last_name, badge_number, email, role, grade, avatar_url, created_at, totp_active: totp_active === true, mdp_temporaire: mdp_temporaire === true });
 
 // Changement de mot de passe par l'agent lui-même (page Mon profil) :
 // l'ancien mot de passe doit être confirmé avant d'enregistrer le nouveau.
@@ -125,7 +127,8 @@ export const changePassword = async (userId, oldPassword, newPassword) => {
   }
 
   const newHash = await bcrypt.hash(newPassword, 10);
-  await db.query('UPDATE app_user SET password_hash = $1 WHERE id = $2', [newHash, userId]);
+  // Un nouveau mot de passe choisi par l'agent n'est plus temporaire
+  await db.query('UPDATE app_user SET password_hash = $1, mdp_temporaire = false WHERE id = $2', [newHash, userId]);
   return { message: 'Mot de passe mis à jour' };
 };
 

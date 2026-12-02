@@ -141,3 +141,13 @@ ALTER TABLE alert ADD COLUMN IF NOT EXISTS edited_by INTEGER REFERENCES app_user
 ALTER TABLE alert ADD COLUMN IF NOT EXISTS archived_at TIMESTAMPTZ;
 ALTER TABLE alert ADD COLUMN IF NOT EXISTS archived_by INTEGER REFERENCES app_user(id) ON DELETE SET NULL;
 CREATE INDEX IF NOT EXISTS idx_alert_archived_at ON alert(archived_at);
+
+-- #221 : retirer un dossier l'archive au lieu de l'effacer; un superviseur ou la direction peut le réactiver.
+-- Un dossier archivé n'apparaît plus dans le registre, la carte ni les statistiques, et ne se modifie plus.
+ALTER TABLE criminal ADD COLUMN IF NOT EXISTS archived_at TIMESTAMPTZ;
+ALTER TABLE criminal ADD COLUMN IF NOT EXISTS archived_by INTEGER REFERENCES app_user(id) ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS idx_criminal_archived_at ON criminal(archived_at);
+
+-- Mot de passe oublié : un superviseur ou la direction donne un mot de passe temporaire.
+-- Tant qu'il est temporaire, l'agent ne peut que le changer (vérifié par l'API à chaque requête).
+ALTER TABLE app_user ADD COLUMN IF NOT EXISTS mdp_temporaire BOOLEAN NOT NULL DEFAULT false;

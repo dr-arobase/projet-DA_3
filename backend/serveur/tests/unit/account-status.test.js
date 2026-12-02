@@ -36,7 +36,7 @@ describe('statut des comptes dans PostgreSQL', () => {
 
     await expect(getAccountAuthInfo(7)).resolves.toEqual(account);
     expect(query).toHaveBeenCalledWith(
-      'SELECT id, badge_number, role, grade, is_active FROM app_user WHERE id = $1',
+      'SELECT id, badge_number, role, grade, is_active, mdp_temporaire FROM app_user WHERE id = $1',
       [7]
     );
   });

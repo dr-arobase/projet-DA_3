@@ -1,4 +1,6 @@
 import bcrypt from 'bcrypt';
+import { randomBytes } from 'node:crypto';
+import { pool as db } from '../config/db.js';
 import * as userModel from '../models/user.model.js';
 import * as auditLogModel from '../models/auditLog.model.js';
 import { publishAccountDeactivated } from '../utils/account-status.js';
@@ -152,6 +154,50 @@ export const deactivateUser = async (id, actor) => {
     target_id: user.id
   });
   return user;
+};
+
+// Mot de passe oublié : la direction (tout compte) ou un superviseur (les policiers) donne un mot de
+// passe temporaire, montré une seule fois. À la connexion suivante, l'agent doit en choisir un nouveau;
+// d'ici là, l'API ne lui permet que cela. Ses connexions temps réel sont fermées.
+const ALPHABET_MDP = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'; // sans 0/O, 1/l/I
+export const genererMotDePasseTemporaire = () => {
+  const octets = randomBytes(12);
+  const car = [...octets].map((o) => ALPHABET_MDP[o % ALPHABET_MDP.length]).join('');
+  return `${car.slice(0, 4)}-${car.slice(4, 8)}-${car.slice(8, 12)}`;
+};
+
+export const resetPassword = async (id, actor) => {
+  if (Number(id) === Number(actor.id)) {
+    throw httpError(403, 'Pour votre propre compte, changez votre mot de passe depuis « Mon profil ».');
+  }
+  const { rows } = await db.query(
+    'SELECT id, badge_number, role, is_active, password_hash FROM app_user WHERE id = $1',
+    [id]
+  );
+  const cible = rows[0];
+  if (!cible) throw notFound();
+  if (actor.role === 'superviseur' && cible.role !== 'policier') {
+    throw httpError(403, 'Un superviseur réinitialise seulement le mot de passe d\'un policier.');
+  }
+  if (!cible.password_hash) {
+    throw httpError(409, 'Ce compte se connecte avec GitHub : il n\'a pas de mot de passe à réinitialiser.');
+  }
+  if (!cible.is_active) {
+    throw httpError(409, 'Ce compte est désactivé : réactivez-le d\'abord.');
+  }
+
+  const motDePasseTemporaire = genererMotDePasseTemporaire();
+  const hache = await bcrypt.hash(motDePasseTemporaire, 10);
+  await db.query('UPDATE app_user SET password_hash = $1, mdp_temporaire = true WHERE id = $2', [hache, cible.id]);
+  disconnectUser(cible.id);
+  await auditLogModel.record({
+    actor_id: actor.id,
+    action: 'PASSWORD_RESET',
+    target_type: 'user',
+    target_id: cible.id,
+    details: { badge_number: cible.badge_number },
+  });
+  return { motDePasseTemporaire };
 };
 
 // Réactiver un compte, avec une entrée au journal d'audit

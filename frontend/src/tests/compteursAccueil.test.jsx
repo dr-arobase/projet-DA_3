@@ -34,10 +34,29 @@ describe('Compteurs de l\'accueil', () => {
 
     // Rien n'est arrivé : aucun compteur ne prétend valoir 0
     expect(result.current.stats.map((s) => s.valeur)).toEqual([null, null, null, null]);
+    expect(result.current.chargement).toBe(true);
 
     repondre();
     await waitFor(() => expect(result.current.stats[0].valeur).toBe(7));
     expect(result.current.stats.map((s) => s.valeur)).toEqual([7, 1, 3, 2]);
+    expect(result.current.chargement).toBe(false);
+  });
+
+  test('bandeau « Urgent » : seulement une alerte des dernières 24 h, pas une vieille alerte', async () => {
+    const ilYa = (heures) => new Date(Date.now() - heures * 3600 * 1000).toISOString();
+    api.listerCriminels.mockResolvedValue({ total: 0, data: [] });
+    const avec = (alertes) => api.listerAlertes.mockImplementation(async ({ severity } = {}) => (
+      severity ? { total: 0, data: [] } : { data: alertes }));
+
+    avec([{ id: 1, severity: 'urgent', message: 'Communiqué du 6 novembre', created_at: ilYa(20 * 24) }]);
+    const vieille = renderHook(() => useDashboardData(), { wrapper: avecTempsReel });
+    await waitFor(() => expect(vieille.result.current.chargement).toBe(false));
+    expect(vieille.result.current.alerteUrgente).toBeFalsy();
+    vieille.unmount();
+
+    avec([{ id: 2, severity: 'urgent', message: 'Suspect armé rue Masson', created_at: ilYa(2) }]);
+    const recente = renderHook(() => useDashboardData(), { wrapper: avecTempsReel });
+    await waitFor(() => expect(recente.result.current.alerteUrgente?.message).toBe('Suspect armé rue Masson'));
   });
 
   test('si l\'API ne répond pas : un message d\'erreur, et toujours pas de faux « 0 »', async () => {

@@ -12,6 +12,12 @@ const VIDE = {
 const MAX = { first_name: 100, last_name: 100, nationality: 100, last_known_address: 255 };
 
 // Ajout d'un dossier au registre (#6) : visible aussitôt par tous les agents connectés
+// Date du jour à l'heure de l'agent (AAAA-MM-JJ) : en UTC, on passe au lendemain dès 19 h à Montréal
+const aujourdhuiLocal = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
 export default function NouveauDossier() {
   const navigate = useNavigate();
   const [champs, setChamps] = useState(VIDE);
@@ -19,13 +25,21 @@ export default function NouveauDossier() {
   const [erreur, setErreur] = useState('');
   const [enCours, setEnCours] = useState(false);
 
-  const modifier = (champ) => (e) => setChamps((c) => ({ ...c, [champ]: e.target.value }));
+  // Corriger un champ efface son message d'erreur : il ne reste plus affiché une fois le problème réglé
+  // (rapport de tests du 27 novembre : « ne peut pas être dans le futur » restait après la correction)
+  const modifier = (champ) => (e) => {
+    setChamps((c) => ({ ...c, [champ]: e.target.value }));
+    setErreurs((anciennes) => {
+      if (!anciennes[champ]) return anciennes;
+      return Object.fromEntries(Object.entries(anciennes).filter(([nom]) => nom !== champ));
+    });
+  };
 
   function valider() {
     const e = {};
     if (!champs.first_name.trim()) e.first_name = 'Le prénom est obligatoire.';
     if (!champs.last_name.trim()) e.last_name = 'Le nom est obligatoire.';
-    if (champs.date_of_birth && champs.date_of_birth > new Date().toISOString().slice(0, 10)) {
+    if (champs.date_of_birth && champs.date_of_birth > aujourdhuiLocal()) {
       e.date_of_birth = 'La date de naissance ne peut pas être dans le futur.';
     }
     return e;

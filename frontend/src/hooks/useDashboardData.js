@@ -20,6 +20,10 @@ function ilYA(date) {
 }
 
 const estAujourdhui = (date) => new Date(date).toDateString() === new Date().toDateString();
+// Le bandeau « Urgent » de l'accueil : seulement une alerte des dernières 24 h. Une alerte du 6 novembre,
+// affichée le 27 avec sa seule heure, passait pour une alerte qui venait de sortir (essai du 27 novembre).
+export const DUREE_BANDEAU_URGENT = 24 * 60 * 60 * 1000;
+const estRecente = (date, maintenant = Date.now()) => maintenant - new Date(date).getTime() < DUREE_BANDEAU_URGENT;
 
 const activiteAlerte = (a) => ({
   id: `alerte-${a.id}`, type: 'alerte', date: a.created_at,
@@ -110,6 +114,8 @@ export default function useDashboardData() {
     const cle = `ajout:${c.id}`;
     if (evenementsCriminelsRecus.current.has(cle)) return;
     evenementsCriminelsRecus.current.add(cle);
+    // Réactivé après un archivage (#221) : un nouvel archivage doit de nouveau compter
+    evenementsCriminelsRecus.current.delete(`retrait:${c.id}`);
     ajouter(activiteAjout(c));
     ajusterCompteurs(null, c.status);
   }, [ajusterCompteurs]));
@@ -131,10 +137,12 @@ export default function useDashboardData() {
     const cle = `retrait:${id}`;
     if (evenementsCriminelsRecus.current.has(cle)) return;
     evenementsCriminelsRecus.current.add(cle);
+    // Archivé (#221) : s'il est réactivé, son retour doit de nouveau compter
+    evenementsCriminelsRecus.current.delete(`ajout:${id}`);
     ajusterCompteurs(status, null);
     ajouter({
       id: `retrait-${id}`, type: 'classee', date: new Date().toISOString(),
-      titre: `Fiche n° ${id} retirée du registre`, auteur: '—',
+      titre: `Fiche n° ${id} archivée`, auteur: '—',
     });
   }, [ajusterCompteurs]));
 
@@ -147,10 +155,11 @@ export default function useDashboardData() {
   }, []));
 
   const derniere = alertes.find((a) => a.severity === 'info');
-  const urgente = alertes.find((a) => a.severity === 'urgent');
+  const urgente = alertes.find((a) => a.severity === 'urgent' && estRecente(a.created_at));
 
   return {
     erreur,
+    chargement: !charge && !erreur,
     stats: [
       // null : pas encore chargé (la page affiche « — »)
       { valeur: charge ? compteurs.recherches : null, libelle: 'Fiches actives' },

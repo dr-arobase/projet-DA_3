@@ -442,3 +442,95 @@ describe('grade et rôle doivent correspondre (03-conception.md)', () => {
     expect(params.slice(5)).toEqual(['superviseur', 'sergent_gestionnaire']);
   });
 });
+
+describe('POST /api/users/:id/password/reinitialiser : mot de passe oublié', () => {
+  const url = '/api/users/5/password/reinitialiser';
+  const compte = (plus = {}) => ({ id: 5, badge_number: 'PL-005', role: 'policier', is_active: true, password_hash: 'h', ...plus });
+
+  test('403 pour un policier, rien n\'est écrit', async () => {
+    const res = await request(app).post(url).set('Authorization', bearer('policier'));
+    expect(res.status).toBe(403);
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  test('un superviseur réinitialise un policier : mot de passe temporaire montré une fois, haché en base', async () => {
+    query
+      .mockResolvedValueOnce({ rows: [compte()] }) // SELECT du compte
+      .mockResolvedValueOnce({ rows: [] }) // UPDATE password_hash, mdp_temporaire
+      .mockResolvedValueOnce({ rows: [{ id: 99 }] }); // audit_log
+
+    const res = await request(app).post(url).set('Authorization', bearer('superviseur'));
+
+    expect(res.status).toBe(200);
+    expect(res.headers['cache-control']).toBe('no-store');
+    const temporaire = res.body.mot_de_passe_temporaire;
+    expect(temporaire).toMatch(/^[A-Za-z2-9]{4}-[A-Za-z2-9]{4}-[A-Za-z2-9]{4}$/);
+    const [maj, params] = query.mock.calls[1];
+    expect(maj).toMatch(/SET password_hash = \$1, mdp_temporaire = true/);
+    expect(params[0]).not.toBe(temporaire); // seulement le hachage en base
+    expect(params[0]).toMatch(/^\$2[aby]\$/);
+    expect(disconnectUser).toHaveBeenCalledWith(5);
+    expect(query.mock.calls[2][1].slice(0, 4)).toEqual([1, 'PASSWORD_RESET', 'user', 5]);
+  });
+
+  test('deux réinitialisations donnent deux mots de passe différents', async () => {
+    const { genererMotDePasseTemporaire } = await import('../../src/services/users.service.js');
+    expect(genererMotDePasseTemporaire()).not.toBe(genererMotDePasseTemporaire());
+  });
+
+  test('un superviseur ne réinitialise pas un superviseur ni la direction (403)', async () => {
+    query.mockResolvedValueOnce({ rows: [compte({ role: 'direction' })] });
+    const res = await request(app).post(url).set('Authorization', bearer('superviseur'));
+    expect(res.status).toBe(403);
+    expect(query).toHaveBeenCalledTimes(1); // rien n'est écrit
+  });
+
+  test('la direction réinitialise un superviseur', async () => {
+    query
+      .mockResolvedValueOnce({ rows: [compte({ role: 'superviseur' })] })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [{ id: 99 }] });
+    const res = await request(app).post(url).set('Authorization', bearer('direction'));
+    expect(res.status).toBe(200);
+  });
+
+  test('pas son propre compte (403 : on passe par « Mon profil »)', async () => {
+    const res = await request(app).post('/api/users/1/password/reinitialiser').set('Authorization', bearer('direction'));
+    expect(res.status).toBe(403);
+    expect(res.body.message).toMatch(/Mon profil/);
+  });
+
+  test('compte GitHub sans mot de passe, ou compte désactivé : 409', async () => {
+    query.mockResolvedValueOnce({ rows: [compte({ password_hash: null })] });
+    const github = await request(app).post(url).set('Authorization', bearer('direction'));
+    expect(github.status).toBe(409);
+
+    query.mockResolvedValueOnce({ rows: [compte({ is_active: false })] });
+    const desactive = await request(app).post(url).set('Authorization', bearer('direction'));
+    expect(desactive.status).toBe(409);
+  });
+
+  test('404 si le compte n\'existe pas', async () => {
+    query.mockResolvedValueOnce({ rows: [] });
+    const res = await request(app).post('/api/users/77/password/reinitialiser').set('Authorization', bearer('direction'));
+    expect(res.status).toBe(404);
+  });
+});
+
+describe('Mot de passe temporaire : l\'agent doit le changer avant tout le reste', () => {
+  test('toute autre route répond 403 MOT_DE_PASSE_A_CHANGER, même avec une session ouverte', async () => {
+    getAccountAuthInfo.mockResolvedValueOnce({ id: 1, badge_number: 'PL-005', role: 'policier', grade: 'sergent_autres_fonctions', is_active: true, mdp_temporaire: true });
+    const res = await request(app).get('/api/criminals').set('Authorization', bearer('policier'));
+    expect(res.status).toBe(403);
+    expect(res.body.code).toBe('MOT_DE_PASSE_A_CHANGER');
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  test('il peut encore lire son profil (pour voir l\'écran de changement)', async () => {
+    getAccountAuthInfo.mockResolvedValueOnce({ id: 1, badge_number: 'PL-005', role: 'policier', grade: 'sergent_autres_fonctions', is_active: true, mdp_temporaire: true });
+    query.mockResolvedValueOnce({ rows: [{ id: 1, first_name: 'Marc', last_name: 'Roy', badge_number: 'PL-005', role: 'policier', is_active: true, mdp_temporaire: true }] });
+    const res = await request(app).get('/api/auth/me').set('Authorization', bearer('policier'));
+    expect(res.status).toBe(200);
+    expect(res.body.user.mdp_temporaire).toBe(true);
+  });
+});

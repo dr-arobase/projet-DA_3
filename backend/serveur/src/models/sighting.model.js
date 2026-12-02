@@ -20,7 +20,8 @@ export const findByCriminal = async (criminal_id) => {
 
 // Les signalements les plus récents, tous dossiers confondus (carte)
 export const findRecent = async ({ limit = 200 } = {}) => {
-  const query = `${SELECT_WITH_NAME} ORDER BY s.reported_at DESC LIMIT $1`;
+  // Les signalements d'un dossier archivé (#221) ne sont plus sur la carte; ils reviennent s'il est réactivé
+  const query = `${SELECT_WITH_NAME} WHERE c.archived_at IS NULL ORDER BY s.reported_at DESC LIMIT $1`;
   const result = await pool.query(query, [limit]);
   return result.rows;
 };

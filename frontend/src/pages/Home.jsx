@@ -17,7 +17,7 @@ const ICONES_ACTIVITE = {
 
 export default function Home() {
   const { utilisateur } = useAuth();
-  const { erreur, stats, activites, dernierCommunique, alerteUrgente, notifications } = useDashboardData();
+  const { erreur, chargement, stats, activites, dernierCommunique, alerteUrgente, notifications } = useDashboardData();
   const navigate = useNavigate();
   const [recherche, setRecherche] = useState('');
   const [resultats, setResultats] = useState([]);
@@ -89,7 +89,7 @@ export default function Home() {
         {alerteUrgente && (
           <Link to="/alertes" className="accueil-alerte" role="alert">
             <IconeSirene taille={18} />
-            {/* Un long message est coupé à 3 lignes : il se lit en entier sur la page Alertes */}
+            {/* Un long message est coupé à 2 lignes : il se lit en entier sur la page Alertes */}
             <span className="accueil-alerte-texte" title={alerteUrgente.message}><strong>Urgent</strong> {alerteUrgente.message}</span>
             <small>{alerteUrgente.heure}</small>
           </Link>
@@ -112,7 +112,10 @@ export default function Home() {
               <Link to="/personnes-recherchees">Tout voir</Link>
             </div>
             <ul className="carte activites">
-              {activites.length === 0 && <li className="activite vide">Aucune activité pour l'instant.</li>}
+              {/* Pendant le chargement, pas de faux « Aucune activité » (essai du 27 novembre) */}
+              {activites.length === 0 && (
+                <li className="activite vide">{chargement ? 'Chargement de l\'activité…' : 'Aucune activité pour l\'instant.'}</li>
+              )}
               {activites.map((a) => {
                 const Icone = ICONES_ACTIVITE[a.type] ?? IconeSirene;
                 return (
@@ -134,15 +137,14 @@ export default function Home() {
               <Link to="/personnes-recherchees/nouvelle" className="action action-principale">
                 <IconeAjoutPersonne taille={17} /> Nouvelle fiche
               </Link>
+              {/* Tous les agents diffusent des alertes (C43, #202); le communiqué reste aux superviseurs et à la direction */}
+              <Link to="/alertes" className="action">
+                <IconeSirene taille={17} /> Diffuser une alerte
+              </Link>
               {estAuMoins(utilisateur, 'superviseur') && (
-                <>
-                  <Link to="/alertes" className="action">
-                    <IconeSirene taille={17} /> Diffuser une alerte
-                  </Link>
-                  <Link to="/communiques" className="action">
-                    <IconeMegaphone taille={17} /> Diffuser un communiqué
-                  </Link>
-                </>
+                <Link to="/communiques" className="action">
+                  <IconeMegaphone taille={17} /> Diffuser un communiqué
+                </Link>
               )}
             </div>
 

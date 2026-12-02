@@ -63,6 +63,9 @@
 }
 .registre-lien:hover { text-decoration: underline; }
 
+/* Onglets « En cours / Archivés » du registre (#221), mêmes pastilles que les diffusions */
+.registre-vues { margin-bottom: 14px; }
+
 /* ---------- Filtres ---------- */
 .registre-filtres { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 16px; }
 

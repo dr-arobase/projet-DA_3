@@ -9,7 +9,9 @@ import { API_URL } from '../config.js';
 export const DELAI_PREMIERE_CONNEXION = 8000;
 
 export default function TempsReelProvider({ children }) {
-  const { estConnecte } = useAuth();
+  const { estConnecte, utilisateur } = useAuth();
+  // Un autre agent dans le même navigateur (autre onglet) : le temps réel se reconnecte sous sa vraie identité
+  const idAgent = utilisateur?.id;
   const [socket, setSocket] = useState(null);
   const [enLigne, setEnLigne] = useState(false);
   const [presence, setPresence] = useState([]);
@@ -53,7 +55,7 @@ export default function TempsReelProvider({ children }) {
       setReconnexionRecuperee(false);
       dejaConnecte.current = false;
     };
-  }, [estConnecte]);
+  }, [estConnecte, idAgent]);
 
   // Un agent peut avoir plusieurs onglets ouverts : on compte les agents, pas les connexions
   const agentsConnectes = new Set(presence.map((p) => p.id)).size;

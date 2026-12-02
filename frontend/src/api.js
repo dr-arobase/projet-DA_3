@@ -43,6 +43,10 @@ export async function requete(chemin, { method = 'GET', body } = {}) {
       && !chemin.startsWith('/api/auth/github')) {
       window.location.assign('/connexion');
     }
+    // Mot de passe temporaire (réinitialisé par un superviseur) : l'interface montre l'écran pour en choisir un
+    if (reponse.status === 403 && donnees.code === 'MOT_DE_PASSE_A_CHANGER') {
+      window.dispatchEvent(new Event('crimetracker:mot-de-passe-a-changer'));
+    }
     // Réponse vide en 5xx : en développement, le proxy Vite renvoie 500 quand le backend est arrêté
     const parDefaut = reponse.status >= 500
       ? 'Erreur serveur. Vérifiez que le backend est démarré.'
@@ -74,6 +78,10 @@ export const deconnexion = () => requete('/api/auth/logout', { method: 'POST' })
 
 export const moi = () => requete('/api/auth/me');
 
+// Mot de passe oublié : la direction (tout compte) ou un superviseur (policiers) donne un mot de passe temporaire
+export const reinitialiserMotDePasse = (id) =>
+  requete(`/api/users/${id}/password/reinitialiser`, { method: 'POST' });
+
 export const changerMotDePasse = (old_password, new_password) =>
   requete('/api/auth/change-password', { method: 'POST', body: { old_password, new_password } });
 
@@ -89,6 +97,12 @@ const qs = (params) => new URLSearchParams(
 export const listerCriminels = (params = {}) => requete(`/api/criminals?${qs(params)}`);
 
 export const lireCriminel = (id) => requete(`/api/criminals/${id}`);
+
+// Statistiques du registre en un appel (M35) : periode = '7', '30' ou 'tout'
+export const statistiques = (periode = '30') => requete(`/api/stats?periode=${encodeURIComponent(periode)}`);
+
+// Réactiver un dossier archivé (#221) : superviseur ou direction
+export const reactiverCriminel = (id) => requete(`/api/criminals/${id}/restore`, { method: 'POST' });
 
 export const creerCriminel = (dossier) => requete('/api/criminals', { method: 'POST', body: dossier });
 
