@@ -178,6 +178,24 @@
 .evolution-pastille.ajoutes { background: var(--marine-600); }
 .evolution-pastille.captures { background: var(--succes); }
 .evolution-pastille.alertes { background: var(--danger); }
+.evolution-barre.signalements, .evolution-pastille.signalements { background: var(--avertissement); }
+
+/* Statistiques (M35) : icône ou anneau au-dessus de chaque compteur */
+.stats-tuile svg { color: var(--marine-600); }
+.stats-tuile.danger svg { color: var(--danger); }
+.stats-tuile.succes svg { color: var(--succes); }
+.stats-anneau { width: 40px; height: 40px; }
+.stats-anneau circle { fill: none; stroke-width: 5; }
+.stats-anneau-fond { stroke: var(--bordure); }
+.stats-anneau-part { stroke: var(--succes); stroke-linecap: round; transition: stroke-dasharray 0.4s var(--courbe); }
+/* Graphique : les valeurs sont écrites au-dessus des barres (pas d'axe à lire) */
+.stats-graphique { min-width: 0; overflow-x: auto; }
+.stats-colonnes { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+.stats-classement li { grid-template-columns: minmax(0, 160px) 1fr 40px; }
+.stats-classement .pages-barre-libelle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stats-barre { background: var(--marine-600); }
+.stats-agents td:not(:first-child), .stats-agents th:not(:first-child) { text-align: right; font-family: var(--mono); }
+@media (prefers-reduced-motion: reduce) { .stats-anneau-part { transition: none; } }
 .evolution-semaine small { color: var(--texte-doux); font-size: 12px; }
 
 /* ---------- Carte ---------- */

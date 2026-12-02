@@ -15,6 +15,8 @@
   --danger-fond: #fde2e2;
   --succes: #2e8b4a;
   --succes-fond: #dcf5e3;
+  /* Signalements dans les statistiques : distinct du rouge (alertes) et du vert (captures) */
+  --avertissement: #a45a07;
   --rayon: 10px;
   --police: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
   --mono: 'JetBrains Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;

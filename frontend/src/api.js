@@ -90,6 +90,9 @@ export const listerCriminels = (params = {}) => requete(`/api/criminals?${qs(par
 
 export const lireCriminel = (id) => requete(`/api/criminals/${id}`);
 
+// Statistiques du registre en un appel (M35) : periode = '7', '30' ou 'tout'
+export const statistiques = (periode = '30') => requete(`/api/stats?periode=${encodeURIComponent(periode)}`);
+
 // Réactiver un dossier archivé (#221) : superviseur ou direction
 export const reactiverCriminel = (id) => requete(`/api/criminals/${id}/restore`, { method: 'POST' });
 
