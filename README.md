@@ -104,7 +104,15 @@ npm test
 
 Les tests du frontend (Vitest + Testing Library) rendent les composants dans un faux navigateur (jsdom), avec l'API simulée : par exemple la double authentification dans « Mon profil », l'étape du code à la connexion et la réinitialisation par la direction.
 
-La **CI GitHub Actions** (`.github/workflows/ci.yml`) s'exécute à chaque poussée. Elle vérifie le lint backend/frontend, audite toutes les dépendances (les vulnérabilités élevées ou critiques bloquent), lance les tests du backend et du frontend, démarre réellement le serveur et compile le frontend, puis démarre la pile complète avec `docker compose up` et vérifie le frontend, l'API et Swagger à travers nginx.
+Le test bout en bout Playwright utilise deux sessions Chromium contre la pile Docker démarrée sur `http://localhost:8080`. Il vérifie une diffusion reçue en temps réel et le refus d'accès d'un policier à l'annuaire :
+
+```bash
+npm ci
+npx playwright install chromium
+npm run test:e2e
+```
+
+La **CI GitHub Actions** (`.github/workflows/ci.yml`) s'exécute à chaque poussée. Elle vérifie le lint backend/frontend, audite toutes les dépendances (les vulnérabilités élevées ou critiques bloquent), lance les tests du backend et du frontend, démarre réellement le serveur et compile le frontend, puis démarre la pile complète avec `docker compose up`, vérifie le frontend, l'API et Swagger à travers nginx et exécute le scénario Playwright avec deux sessions navigateur.
 
 Pour lancer la même vérification en local : `npm run verifier` à la racine. Les avis modérés de l'audit npm restent visibles dans la sortie; ils ne bloquent pas le push.
 
