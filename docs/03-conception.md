@@ -266,6 +266,25 @@ Le tableau de bord du frontend écoute déjà ces événements : il met à jour 
 
 ---
 
+## Matrice centralisee des permissions
+
+Cette matrice indique le point de controle effectif. Les controles communs sont appliques par `auth.middleware.js` (session et compte actif), `rbac.middleware.js` (role) et `csrf.middleware.js` (origine et CSRF pour les requetes mutantes par cookie). Les controles de propriete ou de participation restent dans le service ou le controleur de la ressource.
+
+| Surface | Role ou condition | Verification principale |
+|---|---|---|
+| `POST /api/auth/login`, OAuth GitHub | Public; `state` obligatoire pour OAuth | `routes/auth.routes.js`, `controllers/auth.controller.js` |
+| Authentification et profil | Session valide; avatar = agent connecte | `middleware/auth.middleware.js`, routes auth |
+| Dossiers, geocodage, signalements | `policier` minimum; modification/retrait d'un dossier = `superviseur` minimum | routes concernees + `rbac.middleware.js` |
+| Alertes et communiques | Alerte : `policier`; communique : `superviseur`; modification/archivage : auteur ou `direction` | `routes/alerts.routes.js`, service alertes |
+| Utilisateurs | Gestion courante : `superviseur`; promotion et reinitialisation 2FA : `direction` | `routes/users.routes.js`, `rbac.middleware.js` |
+| Journal d'audit | `direction` | route audit + `rbac.middleware.js` |
+| Messages prives et groupes | Session + participant; gestion des membres = createur du groupe | `routes/messages.routes.js`, services messages/groupes |
+| Socket.IO, tous evenements | Session valide, compte actif | `sockets/index.js` |
+| Appels individuels `call:*` | Appelant et destinataire participants de l'appel | `sockets/appels.js`, `sockets/valider.js` |
+| Appels de groupe `group-call:*` | Agent membre du groupe; payload et etat valides | `sockets/appels-groupe.js`, `sockets/valider.js` |
+
+> Toute nouvelle route ou tout nouvel evenement doit etre ajoute a cette matrice et a son test de refus. Une verification uniquement dans le frontend n'est pas suffisante.
+
 ## Maquettes
 
 Les maquettes se trouvent dans le dossier [`maquettes/`](maquettes/).

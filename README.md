@@ -81,6 +81,16 @@ Pour lancer une seule partie : `npm run dev:backend` ou `npm run dev:frontend`.
 
 En développement, la connexion GitHub lit `backend/.env`. L'application est alors sur le port 5173 : ajouter `http://localhost:5173/api/auth/github/callback` aux adresses de retour de l'OAuth App, et mettre `GITHUB_CALLBACK_URL` à cette adresse. `SOCKET_ALLOWED_ORIGINS` accepte par défaut `http://localhost:5173` et `http://localhost:8080`; cette liste exacte est aussi utilisée pour refuser les requêtes HTTP mutantes venant d'une autre origine. Pour un autre hôte, configurer ses origines exactes dans l'environnement du backend.
 
+## Securite
+
+- La session est stockee dans le cookie `crimetracker_session` (`httpOnly`, `SameSite=Lax`, `Secure` en production). Le jeton n'est pas renvoye dans le JSON de connexion.
+- Les requetes mutantes authentifiees par cookie doivent presenter une origine autorisee et le jeton CSRF dans `X-CSRF-Token`. Le frontend automatise cet en-tete dans [`frontend/src/api.js`](frontend/src/api.js).
+- Le JWT expire apres 8 heures. `session_version` revoque les sessions lors d'une deconnexion, d'un changement de mot de passe ou d'une desactivation; le role et l'etat actif sont relus en base a chaque requete protegee.
+- Les echecs de connexion sont limites par matricule et adresse IP. Une reponse `429` inclut `Retry-After`; les connexions reussies ne consomment pas le quota.
+- Les permissions sont verifiees cote serveur pour l'API REST et Socket.IO. L'interface peut masquer un bouton, mais ne constitue jamais une autorisation. Voir [`docs/03-conception.md`](docs/03-conception.md) et [`docs/explication-auth-permissions.md`](docs/explication-auth-permissions.md).
+- La procédure de rotation de `JWT_SECRET` est décrite dans [`docs/rotation-jwt-secret.md`](docs/rotation-jwt-secret.md); elle invalide volontairement les anciennes sessions sans modifier `TOTP_KEY`.
+- Les mots de passe ont une longueur de 8 a 72 octets et ne peuvent pas etre le matricule. Les uploads verifient le type, la taille et le chemin avant d'etre servis.
+
 ## Tests
 
 ```bash

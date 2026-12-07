@@ -361,3 +361,14 @@ Décisions prises :
 •   R1 est compté terminé : son test automatisé est dans `main` (PR #243).
 •   Si R5 (#181) n'est pas dans `main` au gel du vendredi 27 novembre, il est coupé selon l'ordre d'abandon.
 •   Prochaine priorité : appliquer `deploy/EXPLOITATION.md` sur Azure, puis l'essai d'un appel en 4G avec le relais TURN (#188).
+
+**Bloc de reprise documentaire — dimanche 6 décembre 2026**
+Présence : Eric (reprise technique sur la branche `feature/merge-main-reprise-taches`)
+Tickets suivis : documentation sécurité, permissions et exploitation
+Ce qui a avancé :
+• La branche a intégré le `main` actuel, puis les protections de session, de connexion et des événements d'appel ont été vérifiées.
+• La documentation du cookie de session, du CSRF, de la révocation par `session_version`, du RBAC et des contrôles Socket.IO a été centralisée.
+• Une matrice route/événement → rôle → point de contrôle a été ajoutée à `docs/03-conception.md`.
+• La procédure de rotation de `JWT_SECRET` a été ajoutée dans `docs/rotation-jwt-secret.md`.
+Vérifications : suites backend (897 réussis, 60 ignorés), frontend (81 réussis), lint backend/frontend et build frontend validés avant ce bloc.
+Décision : aucune clé réelle ni donnée de production n'est écrite dans le dépôt; les opérations Azure restent à exécuter par un opérateur autorisé.
