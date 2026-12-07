@@ -302,6 +302,10 @@ export const changePassword = async (req, res) => {
   if (!old_password || !new_password) {
     return res.status(400).json({ message: "L'ancien et le nouveau mot de passe sont requis" });
   }
+  const matricule = String(req.user.badge_number || '').trim().normalize('NFKC');
+  if (matricule && new_password.normalize('NFKC').toLocaleLowerCase() === matricule.toLocaleLowerCase()) {
+    return res.status(400).json({ message: 'Le nouveau mot de passe ne peut pas etre egal au matricule' });
+  }
   if (new_password.length < MIN_PASSWORD_LENGTH) {
     return res.status(400).json({ message: `Le nouveau mot de passe doit contenir au moins ${MIN_PASSWORD_LENGTH} caractères` });
   }

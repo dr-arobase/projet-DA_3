@@ -330,3 +330,15 @@ Décisions prises :
 •   Les PR de #84 partie 2 et de #220 touchent les mêmes fichiers d'alertes : la branche de #220 part de celle de #84, qui doit être fusionnée d'abord.
 •   J'attends l'approbation d'un coéquipier et je laisse le relecteur fusionner chacune de ces PR.
 •   Prochaine priorité : C37 (retirer le code mort du backend).
+
+**Bloc de travail individuel — samedi 5 décembre 2026 — Eric**
+Présence : travail individuel dans le dépôt, avec assistance IA; aucune mêlée d'équipe n'est déclarée pour ce bloc.
+Tickets suivis : E26, E28 et E30.
+Ce qui a avancé :
+•   Deux idées d'Eric ont été ajoutées à la boîte à idées; elles restent à trier par le Product Owner.
+•   Une fiche de présentation de deux minutes sur la connexion et les permissions a été ajoutée, et le README renvoie vers cette fiche.
+•   L'inventaire du README précise les tests de refus HTTP et les tests Socket.IO couvrant les appels individuels et de groupe.
+Ce qui bloque :
+•   La répétition de l'explication par les autres membres n'est pas attestée; les PR #161 et #162 sont déjà fusionnées, donc une revue ne peut plus conditionner leur fusion. Un commentaire de retour après fusion reste à publier sur GitHub.
+Décisions prises :
+•   Aucune décision d'équipe n'est attribuée à ce bloc; les idées sont proposées et doivent être triées par le Product Owner.

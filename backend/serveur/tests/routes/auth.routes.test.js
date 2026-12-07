@@ -237,6 +237,14 @@ describe('POST /api/auth/change-password', () => {
     expect(res.body.message).toMatch(/différent/);
   });
 
+  test('400 si le nouveau mot de passe est egal au matricule', async () => {
+    const res = await changer({ old_password: 'secret123', new_password: 'pl-003' });
+
+    expect(res.status).toBe(400);
+    expect(res.body.message).toMatch(/matricule/);
+    expect(query).not.toHaveBeenCalled();
+  });
+
   test('400 si le mot de passe actuel est incorrect, sans rien modifier', async () => {
     query.mockResolvedValueOnce({ rows: [{ password_hash: passwordHash }] });
 
