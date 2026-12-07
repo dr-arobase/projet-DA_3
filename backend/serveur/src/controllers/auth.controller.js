@@ -4,11 +4,13 @@ import {
   COOKIE_NAME, CSRF_COOKIE_NAME, cookieOptions, csrfCookieOptions, readCookie,
 } from '../utils/session.js';
 import { createCsrfToken } from '../utils/csrf.js';
+import { disconnectUser } from '../sockets/index.js';
 import * as auditLogModel from '../models/auditLog.model.js';
 import * as deuxFacteurs from '../services/deuxFacteurs.service.js';
 import { signToken, signDeuxiemeEtape, verifyDeuxiemeEtape } from '../utils/jwt.js';
 import * as userModel from '../models/user.model.js';
 import { PASSWORD_MAX_BYTES } from '../services/users.service.js';
+import { getAccountAuthInfo } from '../utils/account-status.js';
 
 // Deuxième étape de connexion (double authentification) : un cookie httpOnly de 5 minutes, limité aux
 // routes /api/auth, prouve que le mot de passe (ou GitHub) est vérifié. La session n'est posée qu'après le code.
@@ -62,13 +64,20 @@ export const login = async (req, res) => {
       poserDeuxiemeEtape(res, data.user.id, seSouvenir);
       return res.json(DEUXIEME_ETAPE_REQUISE);
     }
-    // Le navigateur garde le jeton dans un cookie httpOnly ; il reste aussi dans
-    // la réponse pour les clients sans cookie (Swagger, scripts, Socket.IO en Node).
+    // Le jeton reste uniquement dans le cookie httpOnly.
     poserSession(res, data.token, seSouvenir);
-    return res.json(data);
+    const response = { ...data };
+    delete response.token;
+    return res.json(response);
   } catch (error) {
     // Gestion des erreurs métiers renvoyées par le service
     if (error.message === 'INVALID_CREDENTIALS') {
+      try {
+        await req.recordLoginFailure();
+      } catch (rateLimitError) {
+        console.error('Impossible de compter un échec de connexion:', rateLimitError);
+        return res.status(500).json({ message: 'Erreur serveur' });
+      }
       // Journal d'audit (#100), pour toutes les connexions ratées, matricule connu ou non :
       // le même travail dans les deux cas ne révèle pas si le matricule existe (#90).
       // Sans attendre : une panne du journal ne doit pas changer la réponse.
@@ -158,8 +167,15 @@ export const loginCode = async (req, res) => {
   try {
     await deuxFacteurs.verifier(etape.id, code);
     const user = await userModel.findById(etape.id);
-    if (!user || !user.is_active) throw new Error('INVALID_CREDENTIALS');
-    const token = signToken({ id: user.id, badge_number: user.badge_number, role: user.role, grade: user.grade });
+    const account = await getAccountAuthInfo(etape.id);
+    if (!user || !account?.is_active) throw new Error('INVALID_CREDENTIALS');
+    const token = signToken({
+      id: account.id,
+      badge_number: account.badge_number,
+      role: account.role,
+      grade: account.grade,
+      session_version: account.session_version,
+    });
     res.clearCookie(COOKIE_DEUXIEME_ETAPE, optionsDeuxiemeEtape());
     poserSession(res, token, etape.seSouvenir === true);
     return res.json({ message: 'Connexion réussie', user: await authService.getCurrentUser(user.id) });
@@ -251,7 +267,8 @@ export const desactiverDeuxFacteurs = async (req, res) => {
 export const logout = async (req, res) => {
   try {
     // req.user est disponible grâce au middleware verifyToken
-    const result = await authService.logoutUser();
+    const result = await authService.logoutUser(req.user.id);
+    disconnectUser(req.user.id);
     const options = cookieOptions();
     delete options.maxAge;
     res.clearCookie(COOKIE_NAME, options);
@@ -287,6 +304,10 @@ export const changePassword = async (req, res) => {
   if (!old_password || !new_password || typeof old_password !== 'string' || typeof new_password !== 'string') {
     return res.status(400).json({ message: "L'ancien et le nouveau mot de passe sont requis" });
   }
+  const matricule = String(req.user.badge_number || '').trim().normalize('NFKC');
+  if (matricule && new_password.normalize('NFKC').toLocaleLowerCase() === matricule.toLocaleLowerCase()) {
+    return res.status(400).json({ message: 'Le nouveau mot de passe ne peut pas etre egal au matricule' });
+  }
   if (new_password.length < MIN_PASSWORD_LENGTH) {
     return res.status(400).json({ message: `Le nouveau mot de passe doit contenir au moins ${MIN_PASSWORD_LENGTH} caractères` });
   }
@@ -302,6 +323,7 @@ export const changePassword = async (req, res) => {
 
   try {
     const result = await authService.changePassword(req.user.id, old_password, new_password);
+    disconnectUser(req.user.id);
     return res.json(result);
   } catch (error) {
     if (error.message === 'WRONG_PASSWORD') {

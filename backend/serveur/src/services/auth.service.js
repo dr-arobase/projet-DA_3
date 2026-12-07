@@ -6,24 +6,25 @@ import { AVATARS_DIR, AVATARS_URL, AVATAR_TYPES, isImage } from '../middleware/u
 import { mkdir, writeFile, unlink } from 'node:fs/promises';
 import path from 'node:path';
 
+// Même coût bcrypt pour un matricule inconnu afin de limiter l'énumération des comptes.
+const DUMMY_PASSWORD_HASH = await bcrypt.hash('identifiants-invalides', 10);
+
 export const loginUser = async (badge_number, password) => {
   // 1. Recherche de l'utilisateur actif dans app_user
   const result = await db.query(
-    'SELECT id, first_name, last_name, badge_number, password_hash, role, grade, avatar_url, totp_active, mdp_temporaire FROM app_user WHERE badge_number = $1 AND is_active = true',
+    'SELECT id, first_name, last_name, badge_number, password_hash, role, grade, avatar_url, session_version, totp_active, mdp_temporaire FROM app_user WHERE badge_number = $1 AND is_active = true',
     [badge_number]
   );
-
-  if (result.rows.length === 0) {
-    throw new Error('INVALID_CREDENTIALS');
-  }
 
   const user = result.rows[0];
 
   // 2. Vérification du mot de passe avec bcrypt (un compte GitHub n'en a pas)
-  if (!user.password_hash) {
+  const passwordHash = user?.password_hash || DUMMY_PASSWORD_HASH;
+  if (!user || !user.password_hash) {
+    await bcrypt.compare(password, passwordHash);
     throw new Error('INVALID_CREDENTIALS');
   }
-  const isPasswordValid = await bcrypt.compare(password, user.password_hash);
+  const isPasswordValid = await bcrypt.compare(password, passwordHash);
   if (!isPasswordValid) {
     throw new Error('INVALID_CREDENTIALS');
   }
@@ -33,7 +34,8 @@ export const loginUser = async (badge_number, password) => {
     id: user.id,
     badge_number: user.badge_number,
     role: user.role,
-    grade: user.grade
+    grade: user.grade,
+    session_version: Number(user.session_version ?? 0)
   });
 
   // 4. Retour des données structurées
@@ -81,16 +83,16 @@ export const loginWithGithub = async ({ id, login, name, email }) => {
     id: user.id,
     badge_number: user.badge_number,
     role: user.role,
-    grade: user.grade
+    grade: user.grade,
+    session_version: Number(user.session_version ?? 0)
   });
   return { token, user: publicProfile(user) };
 };
 
-export const logoutUser = async () => {
-  // Les tokens JWT sont stateless (sans état côté serveur).
-  // La déconnexion valide que l'agent est authentifié et lui indique de supprimer le token.
+export const logoutUser = async (userId) => {
+  await db.query('UPDATE app_user SET session_version = session_version + 1 WHERE id = $1', [userId]);
   return {
-    message: 'Déconnexion réussie. Le jeton doit être supprimé côté client.'
+    message: 'Déconnexion réussie.'
   };
 };
 
@@ -128,7 +130,7 @@ export const changePassword = async (userId, oldPassword, newPassword) => {
 
   const newHash = await bcrypt.hash(newPassword, 10);
   // Un nouveau mot de passe choisi par l'agent n'est plus temporaire
-  await db.query('UPDATE app_user SET password_hash = $1, mdp_temporaire = false WHERE id = $2', [newHash, userId]);
+  await db.query('UPDATE app_user SET password_hash = $1, session_version = session_version + 1, mdp_temporaire = false WHERE id = $2', [newHash, userId]);
   return { message: 'Mot de passe mis à jour' };
 };
 

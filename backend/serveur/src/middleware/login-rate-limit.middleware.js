@@ -45,7 +45,7 @@ export async function limitLoginAttempts(req, res, next) {
     await pool.query('DELETE FROM login_rate_limit WHERE window_start < $1', [windowStart]);
     const { rows } = await pool.query(READ_ATTEMPTS, [ipKey, badgeKey, windowStart]);
     const attempts = new Map(rows.map(({ client_key, failed_attempts }) => [
-      client_key.trim(),
+      typeof client_key === 'string' ? client_key.trim() : '',
       Number(failed_attempts),
     ]));
     if ((attempts.get(badgeKey) ?? 0) >= MAX_BADGE_FAILURES
