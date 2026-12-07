@@ -1,0 +1,140 @@
+PLAN POUR TERMINER LES TACHES - PROJET DA 3
+================================================
+
+La liste originale contient 85 tâches. Plusieurs corrections sont déjà présentes dans la branche actuelle; ce document sert de plan de finition et de vérification.
+
+ORDRE CONSEILLE
+---------------
+1. Vérifier les dépendances et la sécurité.
+2. Compléter les tests backend et Playwright.
+3. Terminer la page Archives.
+4. Vérifier le déploiement Docker/Azure.
+5. Faire les actions GitHub : revues, protection de main et fermeture des tickets.
+
+TACHES DE CODE
+--------------
+
+E9 - Connexion GitHub
+Décider si tous les comptes GitHub sont acceptés ou seulement une organisation/liste.
+Modifier backend/serveur/src/services/github.service.js, ajouter un test de refus et documenter la décision dans docs/03-conception.md.
+
+E14 - Connexion GitHub dans le déploiement
+Ajouter GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET et GITHUB_CALLBACK_URL dans deploy/compose.yml et deploy/.env.example.
+
+E17 - Vulnérabilités npm
+Lancer npm audit dans backend/ et frontend/. Mettre à jour les dépendances corrigibles et documenter les vulnérabilités sans correctif dans SECURITY.md.
+
+E37 - Protection XSS
+Ajouter des tests frontend avec <img src=x onerror=alert(1)> dans les noms, messages, alertes et adresses. Vérifier que le contenu reste du texte.
+
+E41 - Archivage en cascade
+Ajouter un test PostgreSQL vérifiant qu'un dossier archivé masque ses signalements, alertes et statistiques, puis qu'une restauration remet tout correctement.
+
+E42 - Page Archives commune
+Créer frontend/src/pages/Archives.jsx avec des onglets pour dossiers, alertes, communiqués et groupes. Ajouter les routes API des groupes archivés, le lien dans navigation.js et les tests.
+
+E45 à E50 - Tests Playwright
+Compléter e2e/temps-reel.spec.js pour tester :
+- présence dans deux navigateurs;
+- conflit de modification;
+- message privé en direct;
+- refus des actions réservées;
+- connexion, déconnexion et page protégée;
+- affichage mobile à 375 px.
+Ajouter ces tests dans .github/workflows/ci.yml.
+
+E52 - Tests CSRF
+Ajouter des tests sans jeton et avec mauvais jeton pour les routes dossiers, alertes, messages, utilisateurs, profil et signalements.
+
+E54 - Limite de connexion en production
+Tester cinq échecs depuis une même IP, vérifier la réponse 429 et Retry-After, puis refaire le test derrière nginx.
+
+E56 - Fin de session
+Ajouter des tests pour un JWT expiré, une session après déconnexion et une connexion Socket.IO avec session révoquée.
+
+E58 - Conversations Socket.IO
+Tester qu'un agent ne peut pas rejoindre la conversation privée ou le groupe d'un autre agent.
+
+E59 - Traversée de chemin
+Ajouter des tests d'upload avec ../../.env, ..\\..\\secret et un faux type MIME. Vérifier attachment.middleware.js.
+
+E62 - Règles de mot de passe
+Tester moins de 8 caractères, mot de passe égal au matricule et plus de 72 octets.
+
+E73 - Vérification après déploiement
+Ajouter un workflow testant la page frontend, la connexion, /api/auth/me et Socket.IO après chaque mise en ligne.
+
+E74 - Test de charge
+Créer un script qui ouvre 20 connexions Socket.IO, diffuse des alertes et note les erreurs ainsi que la mémoire utilisée.
+
+DOCUMENTATION ET EQUIPE
+-----------------------
+
+E21 - Rétrospective
+Compléter les parties d'Eric, Chrysler et Michael dans docs/retrospectives/sprint-2.md. Pour chacun : réussite, difficulté, amélioration et action assignée.
+
+E22 et FE1 - Journal et mêlées
+Ajouter dans docs/journal.md une entrée par bloc avec présents, tickets, blocages et décisions.
+
+E30 - Boîte à idées
+Ajouter deux idées signées Eric dans docs/boite-a-idees.md, avec priorité et ticket.
+
+E35 - Contributions
+Ajouter les commits, PR, tickets et dates d'Eric dans docs/05-equipe.md.
+
+E36 et E39 - Permissions et entretien
+Relire la matrice dans docs/03-conception.md, vérifier toutes les routes et tous les événements Socket.IO, puis faire relire le document.
+
+E40 - Présentation orale
+Répéter deux minutes sur la sécurité et la fiabilité : refus 403, session révoquée et journal d'audit. Noter la répétition dans docs/presentation-orale.md.
+
+GITHUB ET AZURE
+---------------
+
+E3, E10, E23, E29, E66 à E69, E77 et E78
+Faire les revues de PR avec un commentaire concret, activer une approbation obligatoire sur main, déplacer les tickets dans le Project et fermer chaque ticket avec son lien de commit ou de PR.
+
+E34 et E54
+Sur Azure, vérifier que Swagger est fermé, que les comptes de démonstration sont désactivés et que la limite de connexion fonctionne derrière le proxy.
+
+E65 et FE6
+Faire un clone propre sur une autre machine, copier .env, lancer docker compose up --build, puis vérifier la conservation des données après down et up.
+
+FE2
+Dans GitHub : Settings > Branches > Branch protection rules. Exiger une CI verte et au moins une approbation avant fusion.
+
+FE3 et FE4
+Exécuter Playwright à deux navigateurs et ajouter un test Socket.IO refusant un événement envoyé par un agent non participant.
+
+FE5
+Tester les contournements HTTP et WebSocket sur le site en ligne et noter chaque réponse dans le ticket.
+
+FE7
+Chaque semaine : un commit lié à un ticket, une revue PR commentée et une entrée de journal.
+
+TACHES DEJA CORRIGEES A REVALIDER
+---------------------------------
+
+E2, E4 à E8, E11 à E13, E15, E16, E19, E31, E32, E38, E43, E60 à E63, E70 à E72, E75 et E76.
+
+Pour ces tâches, relancer npm run verifier, les tests backend/frontend et vérifier que la preuve est ajoutée au ticket correspondant.
+
+COMMANDES DE VERIFICATION
+-------------------------
+
+Backend : cd backend puis npm test et npm run lint
+Frontend : cd frontend puis npm test, npm run lint et npm run build
+Projet complet : npm run verifier
+Compose local : docker compose config --quiet
+Tests E2E : npm run test:e2e
+
+DOCUMENTS UTILES
+----------------
+
+README.md
+docs/03-conception.md
+docs/05-equipe.md
+docs/journal.md
+docs/presentation-orale.md
+docs/rotation-jwt-secret.md
+deploy/EXPLOITATION.md
