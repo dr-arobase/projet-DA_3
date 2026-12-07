@@ -120,8 +120,12 @@ describe('appels à deux', () => {
   });
 
   test('call:refuse : une raison qui n\'est pas connue devient « refuse »', async () => {
-    await emettre('call:refuse', { callId: CALL, to: 2, reason: { piege: true } });
-    expect(envoyerA).toHaveBeenCalledWith(2, 'call:refuse', { callId: CALL, from: 3, reason: 'refuse' });
+    await emettre('call:invite', { callId: CALL, to: 2 });
+    const appele = socketDe({ id: 2, badge_number: 'PL-002' });
+    registerCallHandlers(appele, { estConnecte: (id) => connectes.has(id), envoyerA, laisserAppelManque });
+    envoyerA.mockClear();
+    await appele.handlers['call:refuse']({ callId: CALL, reason: { piege: true } });
+    expect(envoyerA).toHaveBeenCalledWith(3, 'call:refuse', { callId: CALL, from: 2, reason: 'refuse' });
   });
 
   test('call:signal : données, destinataire ou signal mal formés ne sont pas relayés', async () => {

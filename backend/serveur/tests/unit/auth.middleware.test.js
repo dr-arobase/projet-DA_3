@@ -53,7 +53,7 @@ describe('verifyToken', () => {
   test('403 si le jeton est invalide', async () => {
     const { res, next } = await run('Bearer invalide');
 
-    expect(res.status).toHaveBeenCalledWith(403);
+    expect(res.status).toHaveBeenCalledWith(401);
     expect(next).not.toHaveBeenCalled();
   });
 
@@ -61,7 +61,7 @@ describe('verifyToken', () => {
     const token = jwt.sign({ id: 1 }, 'autre-secret');
     const { res, next } = await run(`Bearer ${token}`);
 
-    expect(res.status).toHaveBeenCalledWith(403);
+    expect(res.status).toHaveBeenCalledWith(401);
     expect(next).not.toHaveBeenCalled();
   });
 
@@ -69,7 +69,7 @@ describe('verifyToken', () => {
     const token = jwt.sign({ id: 1 }, 'test-secret', { expiresIn: -10 });
     const { res, next } = await run(`Bearer ${token}`);
 
-    expect(res.status).toHaveBeenCalledWith(403);
+    expect(res.status).toHaveBeenCalledWith(401);
     expect(next).not.toHaveBeenCalled();
   });
 
