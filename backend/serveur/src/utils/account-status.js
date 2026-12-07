@@ -5,7 +5,7 @@ const USE_POSTGRES = !process.env.DATABASE_URL?.startsWith('sqlite:');
 
 export async function getAccountAuthInfo(id) {
   const result = await pool.query(
-    'SELECT id, badge_number, role, grade, is_active, session_version FROM app_user WHERE id = $1',
+    'SELECT id, badge_number, role, grade, is_active, mdp_temporaire FROM app_user WHERE id = $1',
     [id]
   );
   const account = result.rows[0];
@@ -13,15 +13,7 @@ export async function getAccountAuthInfo(id) {
   return {
     ...account,
     is_active: account.is_active === true || account.is_active === 1,
-    // PostgreSQL et SQLite n'ont pas la même représentation des nombres/valeurs booléennes.
-    session_version: Number(account.session_version ?? 0),
   };
-}
-
-export async function isAccountActive(id) {
-  const result = await pool.query('SELECT is_active FROM app_user WHERE id = $1', [id]);
-  const isActive = result.rows[0]?.is_active;
-  return isActive === true || isActive === 1;
 }
 
 export async function publishAccountDeactivated(id) {

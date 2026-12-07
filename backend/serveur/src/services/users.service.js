@@ -1,8 +1,11 @@
 import bcrypt from 'bcrypt';
+import { randomBytes } from 'node:crypto';
+import { pool as db } from '../config/db.js';
 import * as userModel from '../models/user.model.js';
 import * as auditLogModel from '../models/auditLog.model.js';
 import { publishAccountDeactivated } from '../utils/account-status.js';
 import { disconnectUser } from '../sockets/index.js';
+import { estVisible } from '../utils/texte.js';
 
 // Logique métier des comptes. Les erreurs prévues portent un statusCode (400, 403, 404, 409) ;
 // le contrôleur les traduit en réponse HTTP, comme pour les dossiers (criminals.service.js).
@@ -22,6 +25,9 @@ export const VALID_GRADES = Object.values(GRADES_BY_ROLE).flat();
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PASSWORD_MIN_LENGTH = 8;
+// bcrypt ne tient compte que des 72 premiers octets : au-delà, la fin du mot de passe
+// serait ignorée sans le dire (C38). Le même plafond vaut au changement de mot de passe.
+export const PASSWORD_MAX_BYTES = 72;
 const MAX_LENGTHS = { first_name: 100, last_name: 100, badge_number: 20, email: 255 };
 
 const httpError = (statusCode, message) => Object.assign(new Error(message), { statusCode });
@@ -65,6 +71,10 @@ export const createUser = async (data = {}, actor) => {
   if (!first_name || !last_name || !badge_number || !email || !password) {
     throw httpError(400, 'first_name, last_name, badge_number, email et password sont obligatoires');
   }
+  // Un nom fait seulement de caractères invisibles (U+200B…) s'affichait vide dans l'annuaire
+  if (!estVisible(first_name) || !estVisible(last_name) || !estVisible(badge_number)) {
+    throw httpError(400, 'first_name, last_name, badge_number, email et password sont obligatoires');
+  }
 
   const fields = { first_name, last_name, badge_number, email };
   for (const [field, max] of Object.entries(MAX_LENGTHS)) {
@@ -78,6 +88,9 @@ export const createUser = async (data = {}, actor) => {
   }
   if (typeof password !== 'string' || password.length < PASSWORD_MIN_LENGTH) {
     throw httpError(400, `Le mot de passe doit contenir au moins ${PASSWORD_MIN_LENGTH} caractères`);
+  }
+  if (Buffer.byteLength(password) > PASSWORD_MAX_BYTES) {
+    throw httpError(400, `Le mot de passe est trop long (${PASSWORD_MAX_BYTES} octets au plus, soit ${PASSWORD_MAX_BYTES} caractères sans accents)`);
   }
 
   const role = data.role || 'policier';
@@ -141,6 +154,50 @@ export const deactivateUser = async (id, actor) => {
     target_id: user.id
   });
   return user;
+};
+
+// Mot de passe oublié : la direction (tout compte) ou un superviseur (les policiers) donne un mot de
+// passe temporaire, montré une seule fois. À la connexion suivante, l'agent doit en choisir un nouveau;
+// d'ici là, l'API ne lui permet que cela. Ses connexions temps réel sont fermées.
+const ALPHABET_MDP = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'; // sans 0/O, 1/l/I
+export const genererMotDePasseTemporaire = () => {
+  const octets = randomBytes(12);
+  const car = [...octets].map((o) => ALPHABET_MDP[o % ALPHABET_MDP.length]).join('');
+  return `${car.slice(0, 4)}-${car.slice(4, 8)}-${car.slice(8, 12)}`;
+};
+
+export const resetPassword = async (id, actor) => {
+  if (Number(id) === Number(actor.id)) {
+    throw httpError(403, 'Pour votre propre compte, changez votre mot de passe depuis « Mon profil ».');
+  }
+  const { rows } = await db.query(
+    'SELECT id, badge_number, role, is_active, password_hash FROM app_user WHERE id = $1',
+    [id]
+  );
+  const cible = rows[0];
+  if (!cible) throw notFound();
+  if (actor.role === 'superviseur' && cible.role !== 'policier') {
+    throw httpError(403, 'Un superviseur réinitialise seulement le mot de passe d\'un policier.');
+  }
+  if (!cible.password_hash) {
+    throw httpError(409, 'Ce compte se connecte avec GitHub : il n\'a pas de mot de passe à réinitialiser.');
+  }
+  if (!cible.is_active) {
+    throw httpError(409, 'Ce compte est désactivé : réactivez-le d\'abord.');
+  }
+
+  const motDePasseTemporaire = genererMotDePasseTemporaire();
+  const hache = await bcrypt.hash(motDePasseTemporaire, 10);
+  await db.query('UPDATE app_user SET password_hash = $1, mdp_temporaire = true WHERE id = $2', [hache, cible.id]);
+  disconnectUser(cible.id);
+  await auditLogModel.record({
+    actor_id: actor.id,
+    action: 'PASSWORD_RESET',
+    target_type: 'user',
+    target_id: cible.id,
+    details: { badge_number: cible.badge_number },
+  });
+  return { motDePasseTemporaire };
 };
 
 // Réactiver un compte, avec une entrée au journal d'audit

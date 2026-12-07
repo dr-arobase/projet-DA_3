@@ -1,6 +1,7 @@
 import express from 'express';
 import {
-  getUsers, getUserById, createUser, deactivateUser, reactivateUser, promoteUser, reinitialiserDeuxFacteurs
+  getUsers, getUserById, createUser, deactivateUser, reactivateUser, promoteUser, reinitialiserDeuxFacteurs,
+  reinitialiserMotDePasse,
 } from '../controllers/users.controller.js';
 import { verifyToken } from '../middleware/auth.middleware.js';
 import { requireRole } from '../middleware/rbac.middleware.js';
@@ -22,5 +23,7 @@ router.patch('/:id/reactivate', requireRole('superviseur'), reactivateUser);
 router.patch('/:id/promote', requireRole('direction'), promoteUser);
 // La direction réinitialise la double authentification d'un agent qui a perdu son téléphone
 router.post('/:id/2fa/reinitialiser', requireRole('direction'), reinitialiserDeuxFacteurs);
+// Mot de passe oublié : la direction pour tout compte, un superviseur pour les policiers (vérifié par le service)
+router.post('/:id/password/reinitialiser', requireRole('superviseur'), reinitialiserMotDePasse);
 
 export default router;

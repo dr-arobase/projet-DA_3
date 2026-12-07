@@ -342,6 +342,54 @@ describeDb('Intégration PostgreSQL', () => {
       expect(res.body.id).toBe(criminalId);
     });
 
+    // #221 : retirer = archiver; rien n'est effacé et un superviseur peut réactiver
+    test('le dossier archivé est encore en base, mais plus dans le registre ni signalable', async () => {
+      const { rows } = await pool.query('SELECT archived_at FROM criminal WHERE id = $1', [criminalId]);
+      expect(rows[0].archived_at).not.toBeNull();
+
+      const fiche = await request(app).get(`/api/criminals/${criminalId}`).set('Authorization', bearer('superviseur'));
+      expect(fiche.status).toBe(404);
+      const registre = await request(app).get('/api/criminals?limit=100').set('Authorization', bearer('superviseur'));
+      expect(registre.body.data.map((c) => c.id)).not.toContain(criminalId);
+      const archives = await request(app).get('/api/criminals?archived=true&limit=100').set('Authorization', bearer('superviseur'));
+      expect(archives.body.data.find((c) => c.id === criminalId)).toMatchObject({ archived_by: 'Test Jest' });
+
+      const signalement = await request(app)
+        .post('/api/sightings')
+        .set('Authorization', bearer('superviseur'))
+        .send({ criminal_id: criminalId, location: 'Métro Mont-Royal' });
+      expect(signalement.status).toBe(404);
+    });
+
+    test('réactiver remet le dossier dans le registre, tel qu\'il était', async () => {
+      const res = await request(app)
+        .post(`/api/criminals/${criminalId}/restore`)
+        .set('Authorization', bearer('superviseur'));
+      expect(res.status).toBe(200);
+      expect(res.body.criminal).toMatchObject({ id: criminalId, archived_at: null });
+
+      const fiche = await request(app).get(`/api/criminals/${criminalId}`).set('Authorization', bearer('superviseur'));
+      expect(fiche.status).toBe(200);
+
+      // On le retire de nouveau, pour que la suite du fichier le trouve comme avant (archivé)
+      await request(app).delete(`/api/criminals/${criminalId}`).set('Authorization', bearer('superviseur'));
+    });
+
+    // M35 : le SQL des statistiques tourne vraiment sur PostgreSQL, pour chaque période
+    test.each(['7', '30', 'tout'])('GET /api/stats?periode=%s : les cinq statistiques, sans dossier archivé', async (periode) => {
+      const res = await request(app).get(`/api/stats?periode=${periode}`).set('Authorization', bearer('policier'));
+
+      expect(res.status).toBe(200);
+      expect(res.body.periode).toBe(periode);
+      expect(res.body.evolution.points.length).toBeGreaterThan(0);
+      expect(res.body.evolution.points[0]).toEqual(expect.objectContaining({
+        ajoutes: expect.any(Number), captures: expect.any(Number), alertes: expect.any(Number), signalements: expect.any(Number),
+      }));
+      if (periode === '7') expect(res.body.evolution.points).toHaveLength(7);
+      expect(res.body.delaiCapture).toEqual(expect.objectContaining({ nombre: expect.any(Number) }));
+      for (const liste of ['lieux', 'crimes', 'agents']) expect(Array.isArray(res.body[liste])).toBe(true);
+    });
+
     test('GET /api/audit-logs (direction) contient les actions sensibles', async () => {
       await pool.query("UPDATE app_user SET role = 'direction' WHERE id = $1", [userId]);
       const res = await request(app)
@@ -350,7 +398,7 @@ describeDb('Intégration PostgreSQL', () => {
 
       expect(res.status).toBe(200);
       const actions = res.body.data.filter((l) => l.actor === 'Test Jest').map((l) => l.action);
-      expect(actions).toEqual(expect.arrayContaining(['ALERT_ISSUED', 'CRIMINAL_REMOVED']));
+      expect(actions).toEqual(expect.arrayContaining(['ALERT_ISSUED', 'CRIMINAL_ARCHIVED']));
     });
   });
 

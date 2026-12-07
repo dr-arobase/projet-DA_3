@@ -5,6 +5,7 @@ import { geocodeOrNull } from './geocoding.service.js';
 import { mkdir, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { AVATAR_TYPES, PHOTOS_DIR, PHOTOS_URL, isImage } from '../middleware/upload.middleware.js';
+import { estVisible } from '../utils/texte.js';
 
 // Statuts autorisés (alignés sur le type criminal_status du schéma SQL)
 export const VALID_STATUSES = ['recherche', 'capture', 'libere'];
@@ -40,15 +41,19 @@ const checkStatus = (status) => {
 };
 
 export const MAX_NAME = 100; // first_name, last_name, nationality : VARCHAR(100)
+// description et crimes sont des TEXT : sans limite, 90 000 caractères passaient (#94, C38).
+// 10 000 caractères laissent environ quatre pages de texte, bien plus que ce qu'un dossier affiche.
+export const MAX_LONG_TEXT = 10000;
 export const INITIAL_STATUS = 'recherche';
 
-// Texte facultatif : null si absent ou vide, 400 si ce n'est pas du texte ou s'il est trop long
+// Texte facultatif : null si absent, vide ou fait seulement de caractères invisibles (U+200B…);
+// 400 si ce n'est pas du texte ou s'il est trop long
 function optionalText(value, label, max) {
   if (value === undefined || value === null || value === '') return null;
   if (typeof value !== 'string') throw httpError(400, `Le champ ${label} doit être un texte`);
   const texte = value.trim();
-  if (max && texte.length > max) throw httpError(400, `Le champ ${label} dépasse ${max} caractères`);
-  return texte || null;
+  if (texte.length > max) throw httpError(400, `Le champ ${label} dépasse ${max} caractères`);
+  return texte && estVisible(texte) ? texte : null;
 }
 
 function requiredText(value, label, max) {
@@ -82,8 +87,8 @@ function checkCriminalFields(data) {
     last_name: requiredText(data.last_name, 'nom', MAX_NAME),
     nationality: optionalText(data.nationality, 'nationalité', MAX_NAME),
     date_of_birth: checkDateOfBirth(data.date_of_birth),
-    description: optionalText(data.description, 'description'),
-    crimes: optionalText(data.crimes, 'crimes'),
+    description: optionalText(data.description, 'description', MAX_LONG_TEXT),
+    crimes: optionalText(data.crimes, 'crimes', MAX_LONG_TEXT),
   };
 }
 
@@ -100,14 +105,15 @@ function checkVersion(version) {
   return n;
 }
 
-export const getAllCriminals = async ({ page = 1, limit = 10, status, search } = {}) => {
+// archived : la liste des dossiers archivés (#221), réservée aux superviseurs (vérifié par le contrôleur)
+export const getAllCriminals = async ({ page = 1, limit = 10, status, search, archived = false } = {}) => {
   if (status) checkStatus(status);
   const offset = (page - 1) * limit;
   search = search?.trim() || undefined;
 
   const [data, total] = await Promise.all([
-    criminalModel.findAll({ limit, offset, status, search }),
-    criminalModel.countAll({ status, search })
+    criminalModel.findAll({ limit, offset, status, search, archived }),
+    criminalModel.countAll({ status, search, archived })
   ]);
 
   return { page, limit, total, totalPages: Math.ceil(total / limit), data };
@@ -208,13 +214,15 @@ export const updateCriminalStatus = async (id, status, version, userId) => {
   return criminal;
 };
 
+// Retirer un dossier = l'archiver (#221) : il quitte le registre, la carte et les statistiques,
+// mais rien n'est effacé, et un superviseur ou la direction peut le réactiver.
 export const deleteCriminal = async (id, user) => {
-  const removed = await criminalModel.remove(id);
+  const removed = await criminalModel.archive(id, user.id);
   if (!removed) throw notFound();
 
   await auditLogModel.record({
     actor_id: user.id,
-    action: 'CRIMINAL_REMOVED',
+    action: 'CRIMINAL_ARCHIVED',
     target_type: 'criminal',
     target_id: removed.id,
     details: { removed_by: user.badge_number }
@@ -222,6 +230,24 @@ export const deleteCriminal = async (id, user) => {
 
   emitEvent('criminal:removed', { id: removed.id, status: removed.status });
   return removed;
+};
+
+// Réactiver un dossier archivé (#221) : il revient dans le registre, tel qu'il était.
+// Les autres agents le voient revenir en direct, comme un dossier ajouté.
+export const restoreCriminal = async (id, user) => {
+  const restored = await criminalModel.restore(id, user.id);
+  if (!restored) throw httpError(404, 'Dossier archivé non trouvé');
+
+  const criminal = await criminalModel.findById(id);
+  await auditLogModel.record({
+    actor_id: user.id,
+    action: 'CRIMINAL_RESTORED',
+    target_type: 'criminal',
+    target_id: criminal.id,
+    details: { restored_by: user.badge_number },
+  });
+  emitEvent('criminal:added', criminal);
+  return criminal;
 };
 
 // Supprime l'ancienne photo du disque (basename : on refuse tout chemin qui sortirait du dossier)

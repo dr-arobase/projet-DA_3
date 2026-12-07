@@ -6,21 +6,25 @@ import { AVATARS_DIR, AVATARS_URL, AVATAR_TYPES, isImage } from '../middleware/u
 import { mkdir, writeFile, unlink } from 'node:fs/promises';
 import path from 'node:path';
 
-// Le même coût bcrypt pour un matricule inconnu évite de révéler son existence par le temps de réponse.
-const DUMMY_PASSWORD_HASH = await bcrypt.hash('identifiants-invalides', 10);
-
 export const loginUser = async (badge_number, password) => {
   // 1. Recherche de l'utilisateur actif dans app_user
   const result = await db.query(
-    'SELECT id, first_name, last_name, badge_number, password_hash, role, grade, avatar_url, session_version, totp_active FROM app_user WHERE badge_number = $1 AND is_active = true',
+    'SELECT id, first_name, last_name, badge_number, password_hash, role, grade, avatar_url, totp_active, mdp_temporaire FROM app_user WHERE badge_number = $1 AND is_active = true',
     [badge_number]
   );
 
+  if (result.rows.length === 0) {
+    throw new Error('INVALID_CREDENTIALS');
+  }
+
   const user = result.rows[0];
-  // Les comptes inconnus et ceux sans mot de passe GitHub passent aussi par bcrypt.
-  const passwordHash = user?.password_hash || DUMMY_PASSWORD_HASH;
-  const isPasswordValid = await bcrypt.compare(password, passwordHash);
-  if (!user || !user.password_hash || !isPasswordValid) {
+
+  // 2. Vérification du mot de passe avec bcrypt (un compte GitHub n'en a pas)
+  if (!user.password_hash) {
+    throw new Error('INVALID_CREDENTIALS');
+  }
+  const isPasswordValid = await bcrypt.compare(password, user.password_hash);
+  if (!isPasswordValid) {
     throw new Error('INVALID_CREDENTIALS');
   }
 
@@ -29,9 +33,7 @@ export const loginUser = async (badge_number, password) => {
     id: user.id,
     badge_number: user.badge_number,
     role: user.role,
-    grade: user.grade,
-    // La version intégrée au jeton permet de révoquer toutes les sessions d'un compte.
-    session_version: Number(user.session_version ?? 0),
+    grade: user.grade
   });
 
   // 4. Retour des données structurées
@@ -46,7 +48,9 @@ export const loginUser = async (badge_number, password) => {
       role: user.role,
       grade: user.grade,
       avatar_url: user.avatar_url ?? null,
-      totp_active: user.totp_active === true
+      totp_active: user.totp_active === true,
+      // Mot de passe donné par un superviseur : l'interface demande d'en choisir un nouveau
+      mdp_temporaire: user.mdp_temporaire === true
     }
   };
 };
@@ -77,21 +81,16 @@ export const loginWithGithub = async ({ id, login, name, email }) => {
     id: user.id,
     badge_number: user.badge_number,
     role: user.role,
-    grade: user.grade,
-    // Les sessions GitHub suivent les mêmes règles de révocation que les autres comptes.
-    session_version: Number(user.session_version ?? 0),
+    grade: user.grade
   });
   return { token, user: publicProfile(user) };
 };
 
-export const logoutUser = async (userId) => {
-  // Invalide les jetons copiés auparavant, pas seulement le cookie du navigateur courant.
-  await db.query(
-    'UPDATE app_user SET session_version = session_version + 1 WHERE id = $1',
-    [userId]
-  );
+export const logoutUser = async () => {
+  // Les tokens JWT sont stateless (sans état côté serveur).
+  // La déconnexion valide que l'agent est authentifié et lui indique de supprimer le token.
   return {
-    message: 'Déconnexion réussie.'
+    message: 'Déconnexion réussie. Le jeton doit être supprimé côté client.'
   };
 };
 
@@ -105,8 +104,8 @@ export const getCurrentUser = async (userId) => {
   return publicProfile(user);
 };
 
-const publicProfile = ({ id, first_name, last_name, badge_number, email, role, grade, avatar_url, created_at, totp_active }) =>
-  ({ id, first_name, last_name, badge_number, email, role, grade, avatar_url, created_at, totp_active: totp_active === true });
+const publicProfile = ({ id, first_name, last_name, badge_number, email, role, grade, avatar_url, created_at, totp_active, mdp_temporaire }) =>
+  ({ id, first_name, last_name, badge_number, email, role, grade, avatar_url, created_at, totp_active: totp_active === true, mdp_temporaire: mdp_temporaire === true });
 
 // Changement de mot de passe par l'agent lui-même (page Mon profil) :
 // l'ancien mot de passe doit être confirmé avant d'enregistrer le nouveau.
@@ -128,11 +127,8 @@ export const changePassword = async (userId, oldPassword, newPassword) => {
   }
 
   const newHash = await bcrypt.hash(newPassword, 10);
-  // Révoque aussi les autres sessions au moment d'enregistrer le nouveau mot de passe.
-  await db.query(
-    'UPDATE app_user SET password_hash = $1, session_version = session_version + 1 WHERE id = $2',
-    [newHash, userId]
-  );
+  // Un nouveau mot de passe choisi par l'agent n'est plus temporaire
+  await db.query('UPDATE app_user SET password_hash = $1, mdp_temporaire = false WHERE id = $2', [newHash, userId]);
   return { message: 'Mot de passe mis à jour' };
 };
 

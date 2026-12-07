@@ -22,7 +22,9 @@ router.delete('/:id/photo', requireRole('superviseur'), criminalController.remov
 
 // Modifier ou retirer un dossier : superviseur ou direction
 router.put('/:id', requireRole('superviseur'), criminalController.update);
+// Retirer = archiver (#221); réactiver : superviseur ou direction
 router.delete('/:id', requireRole('superviseur'), criminalController.remove);
+router.post('/:id/restore', requireRole('superviseur'), criminalController.restore);
 // Tout identifiant de l'URL doit être un entier positif (sinon 400)
 router.param('id', validateId);
 export default router;

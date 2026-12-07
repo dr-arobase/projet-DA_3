@@ -63,6 +63,9 @@
 }
 .registre-lien:hover { text-decoration: underline; }
 
+/* Onglets « En cours / Archivés » du registre (#221), mêmes pastilles que les diffusions */
+.registre-vues { margin-bottom: 14px; }
+
 /* ---------- Filtres ---------- */
 .registre-filtres { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 16px; }
 
@@ -267,7 +270,8 @@
   .registre-cartes-mobile .registre-tableau tbody { display: block; }
   .registre-cartes-mobile .registre-tableau tbody tr:not(.registre-vide) {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    /* Deux moitiés égales : les colonnes s'alignent d'une carte à l'autre */
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px 12px;
     padding: 16px;
     border-bottom: 1px solid var(--bordure);

@@ -96,6 +96,20 @@ export const promoteUser = async (req, res) => {
     return handleError(res, error, 'de la promotion');
   }
 };
+// POST /api/users/:id/password/reinitialiser : mot de passe oublié (superviseur ou direction)
+export const reinitialiserMotDePasse = async (req, res) => {
+  try {
+    const { motDePasseTemporaire } = await userService.resetPassword(req.params.id, req.user);
+    res.set('Cache-Control', 'no-store');
+    return res.json({
+      message: 'Mot de passe réinitialisé : donnez ce mot de passe temporaire à l\'agent. Il devra en choisir un nouveau à sa prochaine connexion.',
+      mot_de_passe_temporaire: motDePasseTemporaire,
+    });
+  } catch (error) {
+    return handleError(res, error, 'de la réinitialisation du mot de passe');
+  }
+};
+
 // POST /api/users/:id/2fa/reinitialiser (direction) : l'agent a perdu son téléphone
 export const reinitialiserDeuxFacteurs = async (req, res) => {
   try {

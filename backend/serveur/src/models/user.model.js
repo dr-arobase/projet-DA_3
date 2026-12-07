@@ -1,8 +1,6 @@
 import { pool } from '../config/db.js';
 
-const PUBLIC_FIELDS = 'id, first_name, last_name, badge_number, email, role, grade, is_active, avatar_url, created_at, totp_active';
-// Les vérifications de session ont aussi besoin de cette colonne, jamais renvoyée au frontend.
-const AUTH_FIELDS = `${PUBLIC_FIELDS}, session_version`;
+const PUBLIC_FIELDS = 'id, first_name, last_name, badge_number, email, role, grade, is_active, avatar_url, created_at, totp_active, mdp_temporaire';
 
 // Lister tous les comptes (sans le mot de passe)
 export const findAll = async () => {
@@ -24,7 +22,7 @@ export const findByBadge = async (badge_number) => {
 
 // Récupérer le compte lié à un compte GitHub (identifiant numérique, qui ne change jamais)
 export const findByGithubId = async (github_id) => {
-  const result = await pool.query(`SELECT ${AUTH_FIELDS} FROM app_user WHERE github_id = $1`, [github_id]);
+  const result = await pool.query(`SELECT ${PUBLIC_FIELDS} FROM app_user WHERE github_id = $1`, [github_id]);
   return result.rows[0] || null;
 };
 
@@ -40,7 +38,7 @@ export const createFromGithub = async ({ github_id, first_name, last_name, email
   const query = `
     INSERT INTO app_user (first_name, last_name, badge_number, email, password_hash, role, grade, github_id)
     VALUES ($1, $2, $3, $4, NULL, 'policier', 'sergent_autres_fonctions', $5)
-    RETURNING ${AUTH_FIELDS}
+    RETURNING ${PUBLIC_FIELDS}
   `;
   const result = await pool.query(query, [first_name, last_name, `GH-${github_id}`, email, github_id]);
   return result.rows[0];

@@ -4,13 +4,23 @@
 # à côté (voir .env.example).
 #
 #     cd deploy && docker compose up -d        puis ouvrir http://<machine>:8080
-# Pour revenir à une version validée, choisir son tag immuable sha-xxxxxxx dans TAG.
+# En production, HTTPS (Caddy) devant le port 8080. Pour un essai en http:// sans HTTPS,
+# mettre COOKIE_SECURE=false dans .env, sinon la session ne tient pas.
 
 name: crimetracker-prod
+
+# Journaux des conteneurs : 3 fichiers de 10 Mo au plus par service, pour ne pas remplir
+# le disque de la machine. Sans ça, Docker les garde sans limite.
+x-journaux: &journaux
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
 
 services:
   postgres:
     image: postgres:16
+    logging: *journaux
     restart: unless-stopped
     environment:
       POSTGRES_USER: crimetracker
@@ -27,16 +37,15 @@ services:
 
   api:
     image: ghcr.io/${OWNER:?OWNER manquant dans .env}/crimetracker-api:${TAG:-latest}
+    logging: *journaux
     restart: unless-stopped
     environment:
       DATABASE_URL: postgres://crimetracker:${POSTGRES_PASSWORD}@postgres:5432/crimetracker
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET manquant dans .env}
       TOTP_KEY: ${TOTP_KEY:-}
       SOCKET_ALLOWED_ORIGINS: ${SOCKET_ALLOWED_ORIGINS:?SOCKET_ALLOWED_ORIGINS manquant dans .env}
-      COOKIE_SECURE: ${COOKIE_SECURE:-false}
-      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
-      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
-      GITHUB_CALLBACK_URL: ${GITHUB_CALLBACK_URL:-}
+      # Production en HTTPS : cookie envoyé seulement en HTTPS. false seulement pour un essai en http://
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
       # Compte rapide de l'équipe (1 / 2) : jamais créé en production (décision 18)
       COMPTE_EQUIPE: ${COMPTE_EQUIPE:-false}
       # Documentation Swagger (/api-docs) : fermée en production (#194)
@@ -44,6 +53,9 @@ services:
       # Relais TURN des appels (service turn ci-dessous) : vide = STUN seulement
       TURN_URLS: ${TURN_URLS:-}
       TURN_SECRET: ${TURN_SECRET:-}
+      # Ou un relais hébergé (identifiants fixes du fournisseur), si TURN_SECRET est vide
+      TURN_USERNAME: ${TURN_USERNAME:-}
+      TURN_PASSWORD: ${TURN_PASSWORD:-}
     volumes:
       # Les photos de profil survivent aux mises à jour de l'image
       - crimetracker-uploads:/app/serveur/src/uploads
@@ -53,6 +65,7 @@ services:
 
   client:
     image: ghcr.io/${OWNER}/crimetracker-client:${TAG:-latest}
+    logging: *journaux
     restart: unless-stopped
     ports:
       - "${CLIENT_PORT:-8080}:80"
@@ -68,6 +81,7 @@ services:
   #   3478 TCP et UDP, puis 49160-49200 UDP.
   turn:
     image: coturn/coturn:4.6
+    logging: *journaux
     restart: unless-stopped
     profiles: ["turn"]
     network_mode: host

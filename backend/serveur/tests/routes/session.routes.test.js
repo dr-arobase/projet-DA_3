@@ -27,7 +27,6 @@ jest.unstable_mockModule('../../src/middleware/login-rate-limit.middleware.js', 
 }));
 
 jest.unstable_mockModule('../../src/utils/account-status.js', () => ({
-  isAccountActive: jest.fn(async () => true),
   getAccountAuthInfo: jest.fn(async (id) => ({
     id, badge_number: 'PL-003', role: 'policier', grade: 'sergent_autres_fonctions', is_active: true,
     session_version: currentSessionVersion,
@@ -134,7 +133,7 @@ describe('routes protégées avec le cookie seul', () => {
     expect(res.status).toBe(200);
     expect(res.body.user).toEqual({
       id: 3, first_name: 'Chrysler', last_name: 'Jean', badge_number: 'PL-003',
-      role: 'policier', grade: 'sergent_autres_fonctions', totp_active: false,
+      role: 'policier', grade: 'sergent_autres_fonctions', totp_active: false, mdp_temporaire: false,
     });
     expect(res.body.user).not.toHaveProperty('password_hash');
   });

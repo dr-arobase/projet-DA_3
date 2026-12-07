@@ -231,8 +231,6 @@ Décisions prises : Apposer le tag `alpha-v1` sur le dernier commit validé par 
 Fusion de la PR #38 (bilan du sprint, contributions et risques) **sans approbation d'un coéquipier** : aucun coéquipier n'était disponible pour la revoir avant l'échéance de minuit. La protection de `main` a été désactivée le temps de cette fusion seulement, puis réactivée aussitôt. C'est l'exception prévue par nos règles (« sauf urgence documentée dans le journal »); la PR reste ouverte aux commentaires de l'équipe après coup.
 Même chose pour la PR #41 (modèles d'issues et de PR, `CONTRIBUTING.md`, `.editorconfig`, ticket #24), reprise de la PR #34 sans ses suppressions devenues obsolètes : fusionnée sans revue pour la même raison, protection réactivée aussitôt.
 
-**JOURNAL DE BORD — SPRINT 3**
-
 **Bloc de finition — lundi 2 novembre 2026**
 Présence : Michael
 Ce qui a avancé :
@@ -330,15 +328,36 @@ Décisions prises :
 •   Les PR de #84 partie 2 et de #220 touchent les mêmes fichiers d'alertes : la branche de #220 part de celle de #84, qui doit être fusionnée d'abord.
 •   J'attends l'approbation d'un coéquipier et je laisse le relecteur fusionner chacune de ces PR.
 •   Prochaine priorité : C37 (retirer le code mort du backend).
-
-**Bloc de travail individuel — samedi 5 décembre 2026 — Eric**
-Présence : travail individuel dans le dépôt, avec assistance IA; aucune mêlée d'équipe n'est déclarée pour ce bloc.
-Tickets suivis : E26, E28 et E30.
+**Bloc du mercredi 18 novembre 2026 — Chrysler**
+Présence : Chrysler
+Tickets suivis : #94, #84, C37, C38, FC4, FC5
 Ce qui a avancé :
-•   Deux idées d'Eric ont été ajoutées à la boîte à idées; elles restent à trier par le Product Owner.
-•   Une fiche de présentation de deux minutes sur la connexion et les permissions a été ajoutée, et le README renvoie vers cette fiche.
-•   L'inventaire du README précise les tests de refus HTTP et les tests Socket.IO couvrant les appels individuels et de groupe.
+•   Fusionnées depuis le 14 novembre, après relecture : #236 (présence fiable, R6), #237 (#84 partie 2, filtres d'alertes), #238 (#220, modifier et retirer une diffusion), #239 (journal du 14).
+•   C37 (PR #240) : code mort retiré du backend (`isAccountActive`, `estActive`, calculs en commentaire, `scripts/test-socket.js`), avec la liste avant/après dans la PR. Aucun changement de comportement.
+•   C38 (PR #241, #94) : validation des champs qui restaient sur les routes qui écrivent. Noms faits de caractères invisibles refusés (dossiers, comptes); description et crimes limités à 10 000 caractères; `criminal_id` non numérique → 400 au lieu de 500 sur les signalements (partie 1 de #84, jamais fusionnée avant); mot de passe qui n'est pas du texte → 400 au lieu de 500, et 72 octets au plus (limite de bcrypt). Un test de refus par champ.
+•   FC4 (PR #242) : chaque événement reçu par Socket.IO est vérifié avant usage (`sockets/valider.js`); les identifiants acceptaient `true`, `[2]` ou `"0x10"`. Au plus 3 appels qui sonnent en même temps. Un test par événement.
+•   FC5 (PR #243) : inventaire `docs/inventaire-tests.md` (récit → test, permission → test de refus). Trous comblés : tests d'interface des statistiques (#20) et de la reconnexion du temps réel (R1); 10 routes ajoutées au test des permissions.
 Ce qui bloque :
-•   La répétition de l'explication par les autres membres n'est pas attestée; les PR #161 et #162 sont déjà fusionnées, donc une revue ne peut plus conditionner leur fusion. Un commentaire de retour après fusion reste à publier sur GitHub.
+•   R5 (#181, test à deux navigateurs dans la CI) n'est pas encore dans `main` : c'est le seul récit sans test automatisé dans l'inventaire.
 Décisions prises :
-•   Aucune décision d'équipe n'est attribuée à ce bloc; les idées sont proposées et doivent être triées par le Product Owner.
+•   Limite de 10 000 caractères pour la description et les crimes d'un dossier : à valider par Massyle (PO).
+•   À partir d'aujourd'hui, Claude (assistant IA) écrit le code et ouvre les PR avec moi; chaque commit porte la mention `Co-Authored-By: Claude`. Je relis et teste chaque PR, et un coéquipier l'approuve avant la fusion.
+•   Prochaine priorité : C40 (ma partie de la présentation : le registre et la concurrence, avec la démonstration à deux navigateurs).
+
+
+**Bloc du vendredi 20 novembre 2026 — Massyle (Product Owner)**
+Présence : Massyle (À COMPLÉTER : les autres présents)
+Tickets suivis : #207 (R3), #180, #184, #185, #104, #194, #208, #209
+Ce qui a avancé :
+•   Vérification de tout le plan contre `main` (2c7da6f) : lint sans erreur, 907 tests du backend et 35 du frontend réussis, build réussi; le site en ligne roule la même version. Les tâches de Chrysler fusionnées aujourd'hui (#240 à #244) sont vérifiées une à une dans le code : C37, C38, FC4, C54 et C77 terminées; C64 en partie (la date de naissance future est refusée, mais aucun test ne le vérifie).
+•   R3 : HSTS ajouté dans nginx, avec un test (#180); sauvegarde quotidienne de la base et des photos et vérification de la restauration, essayées sur une pile d'essai (#184); journaux des conteneurs limités; surveillance du site toutes les 5 minutes qui ouvre un ticket s'il tombe; `deploy/EXPLOITATION.md` donne les commandes à lancer sur Azure.
+•   README final (#104) : adresse du site en ligne et section « Ce qui est simulé ».
+•   Avancement du sprint mis à jour dans `04-sprints.md` : 10 points restants (R3 et R5).
+•   Préparation de la fin : déroulé de la présentation orale (`docs/presentation-orale.md`) et explication du déploiement et de la CI pour l'entretien (`docs/deploiement-et-ci.md`).
+Ce qui bloque :
+•   Sur la machine Azure, rien n'est encore appliqué : Swagger répond encore (#194), le compte 1 / 2 se connecte (#208), les données d'essai sont encore là (#209). Les commandes sont prêtes dans `deploy/EXPLOITATION.md`.
+•   Aucun commit d'Eric ni de Michael depuis le 11 novembre.
+Décisions prises :
+•   R1 est compté terminé : son test automatisé est dans `main` (PR #243).
+•   Si R5 (#181) n'est pas dans `main` au gel du vendredi 27 novembre, il est coupé selon l'ordre d'abandon.
+•   Prochaine priorité : appliquer `deploy/EXPLOITATION.md` sur Azure, puis l'essai d'un appel en 4G avec le relais TURN (#188).

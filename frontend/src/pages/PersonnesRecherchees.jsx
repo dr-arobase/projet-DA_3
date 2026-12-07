@@ -2,8 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import * as api from '../api.js';
 import { useEvenement } from '../composants/TempsReelContext.js';
+import { useAuth } from '../composants/AuthContext.js';
+import { estAuMoins } from '../agents.js';
 import { IconeAjoutPersonne, IconeRecherche } from '../composants/Icones.jsx';
 import { STATUTS, LIBELLES_STATUT, nomComplet, formaterDate, formaterJour } from '../registre.js';
+import '../styles/pages.css'; // onglets « En cours / Archivés » (diffusion-vues) et texte masqué
 import '../styles/registre.css';
 
 const PAR_PAGE = 10;
@@ -18,6 +21,12 @@ export default function PersonnesRecherchees() {
   const q = params.get('q') ?? '';
   const statut = params.get('status') ?? '';
   const page = Math.max(parseInt(params.get('page'), 10) || 1, 1);
+  // ?vue=archives : les dossiers archivés (#221), pour les superviseurs et la direction, avec « Réactiver »
+  const { utilisateur } = useAuth();
+  const peutVoirArchives = estAuMoins(utilisateur, 'superviseur');
+  const archives = peutVoirArchives && params.get('vue') === 'archives';
+  const [reactive, setReactive] = useState(null); // nom du dossier qu'on vient de réactiver
+  const [enCours, setEnCours] = useState(null); // id du dossier en cours de réactivation
 
   const [saisie, setSaisie] = useState(q);
   const [resultat, setResultat] = useState(null);
@@ -62,7 +71,7 @@ export default function PersonnesRecherchees() {
 
   const charger = useCallback(async () => {
     try {
-      const donnees = await api.listerCriminels({ q, status: statut, page, limit: PAR_PAGE });
+      const donnees = await api.listerCriminels({ q, status: statut, page, limit: PAR_PAGE, archived: archives ? 'true' : undefined });
       setResultat(donnees);
       setErreur('');
     } catch (err) {
@@ -70,7 +79,7 @@ export default function PersonnesRecherchees() {
     } finally {
       setChargement(false);
     }
-  }, [q, statut, page]);
+  }, [q, statut, page, archives]);
 
   useEffect(() => {
     setChargement(true);
@@ -87,6 +96,20 @@ export default function PersonnesRecherchees() {
     if (resultat && resultat.totalPages > 0 && page > resultat.totalPages) changer({ page: resultat.totalPages });
   }, [resultat, page, changer]);
 
+  async function reactiver(c) {
+    setEnCours(c.id);
+    setErreur('');
+    try {
+      await api.reactiverCriminel(c.id);
+      setReactive(nomComplet(c));
+      await charger();
+    } catch (err) {
+      setErreur(err.message);
+    } finally {
+      setEnCours(null);
+    }
+  }
+
   const dossiers = resultat?.data ?? [];
   const totalPages = resultat?.totalPages ?? 0;
   const filtre = Boolean(q || statut);
@@ -98,7 +121,7 @@ export default function PersonnesRecherchees() {
           <h1>Personnes recherchées</h1>
           <p>
             {resultat
-              ? `${resultat.total} dossier${resultat.total > 1 ? 's' : ''}${filtre ? ' correspondant aux critères' : ' au registre'}`
+              ? `${resultat.total} dossier${resultat.total > 1 ? 's' : ''}${archives ? ` archivé${resultat.total > 1 ? 's' : ''}` : ''}${filtre ? ' correspondant aux critères' : (archives ? '' : ' au registre')}`
               : 'Registre national'}
           </p>
         </div>
@@ -135,11 +158,21 @@ export default function PersonnesRecherchees() {
           )}
         </div>
 
+        {peutVoirArchives && (
+          <div className="diffusion-vues registre-vues" role="group" aria-label="Dossiers affichés">
+            <button type="button" aria-pressed={!archives} onClick={() => { setReactive(null); changer({ vue: '' }); }}>En cours</button>
+            <button type="button" aria-pressed={archives} onClick={() => { setReactive(null); changer({ vue: 'archives' }); }}>Archivés</button>
+          </div>
+        )}
+
         {erreur && <p className="erreur" role="alert">{erreur}</p>}
-        {location.state?.retire && (
+        {location.state?.retire && !archives && (
           <p className="registre-message succes" role="status">
-            Le dossier de {location.state.retire} a été retiré du registre.
+            Le dossier de {location.state.retire} a été archivé.{peutVoirArchives && ' Il peut être réactivé depuis « Archivés ».'}
           </p>
+        )}
+        {reactive && (
+          <p className="registre-message succes" role="status">Le dossier de {reactive} est de retour au registre.</p>
         )}
 
         <div className="carte registre-tableau-cadre registre-cartes-mobile">
@@ -150,16 +183,17 @@ export default function PersonnesRecherchees() {
                 <th scope="col">Statut</th>
                 <th scope="col">Naissance</th>
                 <th scope="col">Nationalité</th>
-                <th scope="col">Ajouté</th>
+                <th scope="col">{archives ? 'Archivé' : 'Ajouté'}</th>
+                {archives && <th scope="col"><span className="visuellement-cache">Action</span></th>}
               </tr>
             </thead>
             <tbody>
               {dossiers.map((c) => (
                 <tr
                   key={c.id}
-                  tabIndex={0}
-                  onClick={() => navigate(`/personnes-recherchees/${c.id}`)}
-                  onKeyDown={(e) => {
+                  tabIndex={archives ? undefined : 0}
+                  onClick={archives ? undefined : () => navigate(`/personnes-recherchees/${c.id}`)}
+                  onKeyDown={archives ? undefined : (e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault();
                       navigate(`/personnes-recherchees/${c.id}`);
@@ -167,29 +201,45 @@ export default function PersonnesRecherchees() {
                   }}
                 >
                   <td data-label="Nom">
-                    <Link to={`/personnes-recherchees/${c.id}`} onClick={(e) => e.stopPropagation()}>
-                      {nomComplet(c)}
-                    </Link>
+                    {archives ? <strong>{nomComplet(c)}</strong> : (
+                      <Link to={`/personnes-recherchees/${c.id}`} onClick={(e) => e.stopPropagation()}>
+                        {nomComplet(c)}
+                      </Link>
+                    )}
                     {c.crimes && <small>{c.crimes}</small>}
                   </td>
                   <td data-label="Statut"><span className={`statut statut-${c.status}`}>{LIBELLES_STATUT[c.status] ?? c.status}</span></td>
                   <td data-label="Naissance">{formaterJour(c.date_of_birth)}</td>
                   <td data-label="Nationalité">{c.nationality || '—'}</td>
-                  <td data-label="Ajouté">
-                    {formaterDate(c.added_at)}
-                    {c.added_by && <small>par {c.added_by}</small>}
-                  </td>
+                  {archives ? (
+                    <td data-label="Archivé">
+                      {formaterDate(c.archived_at)}
+                      {c.archived_by && <small>par {c.archived_by}</small>}
+                    </td>
+                  ) : (
+                    <td data-label="Ajouté">
+                      {formaterDate(c.added_at)}
+                      {c.added_by && <small>par {c.added_by}</small>}
+                    </td>
+                  )}
+                  {archives && (
+                    <td data-label="Action">
+                      <button type="button" className="registre-lien" disabled={enCours === c.id} onClick={() => reactiver(c)}>
+                        {enCours === c.id ? 'Réactivation…' : 'Réactiver'}
+                      </button>
+                    </td>
+                  )}
                 </tr>
               ))}
               {!chargement && dossiers.length === 0 && (
                 <tr className="registre-vide">
-                  <td colSpan={5}>
-                    {filtre ? 'Aucun dossier ne correspond à ces critères.' : 'Le registre est vide.'}
+                  <td colSpan={archives ? 6 : 5}>
+                    {filtre ? 'Aucun dossier ne correspond à ces critères.' : (archives ? 'Aucun dossier archivé. Un dossier archivé depuis sa fiche apparaît ici, prêt à être réactivé.' : 'Le registre est vide.')}
                   </td>
                 </tr>
               )}
               {chargement && dossiers.length === 0 && (
-                <tr className="registre-vide"><td colSpan={5}>Chargement…</td></tr>
+                <tr className="registre-vide"><td colSpan={archives ? 6 : 5}>Chargement…</td></tr>
               )}
             </tbody>
           </table>

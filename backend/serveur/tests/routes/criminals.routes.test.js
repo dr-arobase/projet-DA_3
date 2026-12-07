@@ -27,7 +27,6 @@ jest.unstable_mockModule('../../src/sockets/index.js', () => ({
 
 let authenticatedRole = 'policier';
 jest.unstable_mockModule('../../src/utils/account-status.js', () => ({
-  isAccountActive: jest.fn(async () => true),
   getAccountAuthInfo: jest.fn(async (id) => ({
     id, badge_number: 'PL-007', role: authenticatedRole, grade: 'sergent_autres_fonctions', is_active: true,
   })),
@@ -104,7 +103,8 @@ describe('GET /api/criminals', () => {
     await request(app).get('/api/criminals?status=capture').set('Authorization', bearer());
 
     const [sql, params] = query.mock.calls[0];
-    expect(sql).toMatch(/WHERE c\.status = \$1/);
+    // Les dossiers archivés (#221) sont exclus en plus du filtre de statut
+    expect(sql).toMatch(/WHERE c\.archived_at IS NULL AND c\.status = \$1/);
     expect(params).toEqual(['capture', 10, 0]);
   });
 
@@ -433,25 +433,29 @@ describe('PATCH /api/criminals/:id/status', () => {
   });
 });
 
-describe('DELETE /api/criminals/:id', () => {
+describe('DELETE /api/criminals/:id : retirer = archiver (#221)', () => {
   test('403 pour un policier', async () => {
     const res = await request(app).delete('/api/criminals/1').set('Authorization', bearer());
 
     expect(res.status).toBe(403);
   });
 
-  test('200 pour un superviseur : journalise et diffuse criminal:removed', async () => {
+  test('200 pour un superviseur : archive sans rien effacer, journalise et diffuse criminal:removed', async () => {
     query
-      .mockResolvedValueOnce({ rows: [{ id: 1 }] }) // DELETE
+      .mockResolvedValueOnce({ rows: [{ id: 1 }] }) // UPDATE … archived_at
       .mockResolvedValueOnce({ rows: [{ id: 99 }] }); // audit_log
 
     const res = await request(app).delete('/api/criminals/1').set('Authorization', bearer('superviseur'));
 
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ message: 'Dossier retiré avec succès', id: 1 });
+    expect(res.body).toEqual({ message: 'Dossier archivé : il peut être réactivé depuis les archives', id: 1 });
+    const [archivage, paramsArchivage] = query.mock.calls[0];
+    expect(archivage).toMatch(/UPDATE criminal SET archived_at = now\(\)/);
+    expect(archivage).not.toMatch(/DELETE/);
+    expect(paramsArchivage).toEqual(['1', 7]);
     const [sql, params] = query.mock.calls[1];
     expect(sql).toMatch(/INSERT INTO audit_log/);
-    expect(params.slice(0, 4)).toEqual([7, 'CRIMINAL_REMOVED', 'criminal', 1]);
+    expect(params.slice(0, 4)).toEqual([7, 'CRIMINAL_ARCHIVED', 'criminal', 1]);
     expect(emitEvent).toHaveBeenCalledWith('criminal:removed', { id: 1 });
   });
 
@@ -461,5 +465,75 @@ describe('DELETE /api/criminals/:id', () => {
     const res = await request(app).delete('/api/criminals/999').set('Authorization', bearer('direction'));
 
     expect(res.status).toBe(404);
+  });
+});
+
+describe('POST /api/criminals/:id/restore : réactiver un dossier archivé (#221)', () => {
+  test('403 pour un policier, rien n\'est écrit', async () => {
+    const res = await request(app).post('/api/criminals/1/restore').set('Authorization', bearer());
+
+    expect(res.status).toBe(403);
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  test('200 pour un superviseur : le dossier revient, journalisé, et diffusé comme un ajout', async () => {
+    query
+      .mockResolvedValueOnce({ rows: [{ id: 1, status: 'recherche' }] }) // UPDATE … archived_at = NULL
+      .mockResolvedValueOnce({ rows: [dossier] }) // findById
+      .mockResolvedValueOnce({ rows: [{ id: 99 }] }); // audit_log
+
+    const res = await request(app).post('/api/criminals/1/restore').set('Authorization', bearer('superviseur'));
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ message: 'Dossier réactivé', criminal: dossier });
+    expect(query.mock.calls[0][0]).toMatch(/SET archived_at = NULL[\s\S]*archived_at IS NOT NULL/);
+    expect(query.mock.calls[2][1].slice(0, 4)).toEqual([7, 'CRIMINAL_RESTORED', 'criminal', 1]);
+    expect(emitEvent).toHaveBeenCalledWith('criminal:added', dossier);
+  });
+
+  test('404 si le dossier n\'est pas archivé (ou n\'existe pas)', async () => {
+    query.mockResolvedValue({ rows: [] });
+
+    const res = await request(app).post('/api/criminals/5/restore').set('Authorization', bearer('direction'));
+
+    expect(res.status).toBe(404);
+    expect(emitEvent).not.toHaveBeenCalled();
+  });
+});
+
+describe('GET /api/criminals?archived=true : la liste des archives (#221)', () => {
+  const mockList = (rows, count) =>
+    query.mockImplementation(async (sql) => (sql.includes('COUNT(*)') ? { rows: [{ count: String(count) }] } : { rows }));
+
+  test('sans le filtre, les dossiers archivés sont exclus du registre', async () => {
+    mockList([dossier], 1);
+
+    await request(app).get('/api/criminals').set('Authorization', bearer());
+
+    expect(query.mock.calls[0][0]).toMatch(/c\.archived_at IS NULL/);
+  });
+
+  test('403 pour un policier', async () => {
+    const res = await request(app).get('/api/criminals?archived=true').set('Authorization', bearer());
+
+    expect(res.status).toBe(403);
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  test('200 pour un superviseur : seulement les archivés, les derniers archivés en premier', async () => {
+    mockList([{ ...dossier, archived_at: '2026-11-27T15:00:00Z', archived_by: 'Eric Tremblay' }], 1);
+
+    const res = await request(app).get('/api/criminals?archived=true').set('Authorization', bearer('superviseur'));
+
+    expect(res.status).toBe(200);
+    expect(res.body.total).toBe(1);
+    expect(query.mock.calls[0][0]).toMatch(/c\.archived_at IS NOT NULL[\s\S]*ORDER BY c\.archived_at DESC/);
+  });
+
+  test('400 pour une valeur inconnue, sans requête SQL', async () => {
+    const res = await request(app).get('/api/criminals?archived=oui').set('Authorization', bearer('direction'));
+
+    expect(res.status).toBe(400);
+    expect(query).not.toHaveBeenCalled();
   });
 });
