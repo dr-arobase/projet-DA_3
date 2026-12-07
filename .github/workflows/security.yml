@@ -42,3 +42,36 @@ jobs:
         uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  docker-build:
+    name: Construire les images sur les PR
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v5
+      - name: Construire l'image API
+        run: docker build --tag crimetracker-api:ci backend
+      - name: Construire l'image frontend
+        run: docker build --tag crimetracker-client:ci frontend
+
+  npm-audit:
+    name: Audit des dépendances
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v5
+      - name: Installer Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            backend/package-lock.json
+            frontend/package-lock.json
+      - name: Audit backend
+        working-directory: backend
+        run: npm audit --audit-level=high
+      - name: Audit frontend
+        working-directory: frontend
+        run: npm audit --audit-level=high
