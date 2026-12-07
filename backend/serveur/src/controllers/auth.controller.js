@@ -133,6 +133,9 @@ export const githubCallback = async (req, res) => {
 
   try {
     const profile = await githubService.fetchProfile(code);
+    if (!githubService.isProfileAllowed(profile)) {
+      return versConnexion(res, 'erreur=github-non-autorise');
+    }
     const data = await authService.loginWithGithub(profile);
     // Double authentification active : la page de connexion demande le code
     if (data.user.totp_active) {

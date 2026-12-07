@@ -522,7 +522,7 @@ sequenceDiagram
 3. Le compte est retrouvé par `github_id`, ou créé à la première connexion.
 4. La session est ensuite **la même** que pour un mot de passe : JWT dans le cookie `crimetracker_session` (décision 5). Les rôles, les permissions et Socket.IO ne font aucune différence entre les deux connexions.
 
-**Rôle d'un nouveau compte GitHub** : `policier`, grade « sergent autres fonctions », le rôle qui a le moins de droits. Un superviseur ou la direction peut ensuite le désactiver, et la direction peut le promouvoir.
+**Rôle et accès d'un nouveau compte GitHub** : par défaut, tout login GitHub est accepté et reçoit `policier`, grade « sergent autres fonctions », le rôle qui a le moins de droits. En production, `GITHUB_ALLOWED_LOGINS` peut contenir une liste blanche de logins séparés par des virgules; un login absent est alors refusé avant toute création de compte. Un compte accepté peut ensuite être désactivé par un superviseur ou la direction, et promu uniquement par la direction.
 
 **Autres choix** :
 - Aucune portée n'est demandée : le profil public suffit.

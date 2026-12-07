@@ -27,6 +27,7 @@ jest.unstable_mockModule('../../src/middleware/login-rate-limit.middleware.js', 
 
 const github = {
   isConfigured: jest.fn(),
+  isProfileAllowed: jest.fn(),
   authorizationUrl: jest.fn(),
   fetchProfile: jest.fn(),
 };
@@ -50,6 +51,7 @@ beforeEach(() => {
   query.mockReset();
   Object.values(github).forEach((fn) => fn.mockReset());
   github.isConfigured.mockReturnValue(true);
+  github.isProfileAllowed.mockReturnValue(true);
 });
 
 const cookieDe = (res, nom) => (res.headers['set-cookie'] ?? []).find((c) => c.startsWith(`${nom}=`));
@@ -105,6 +107,17 @@ describe('GET /api/auth/github', () => {
 });
 
 describe('GET /api/auth/github/callback', () => {
+  test('refuse un login absent de la liste blanche', async () => {
+    github.isProfileAllowed.mockReturnValue(false);
+    github.fetchProfile.mockResolvedValue(profilGithub);
+
+    const res = await retour();
+
+    expect(res.headers.location).toBe('/connexion?erreur=github-non-autorise');
+    expect(github.fetchProfile).toHaveBeenCalledWith('le-code');
+    expect(query).not.toHaveBeenCalled();
+  });
+
   test('première connexion : crée un compte policier sans mot de passe et ouvre la session', async () => {
     base();
     github.fetchProfile.mockResolvedValue(profilGithub);

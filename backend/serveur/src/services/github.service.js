@@ -10,6 +10,17 @@ const DEFAULT_CALLBACK_URL = 'http://localhost:8080/api/auth/github/callback';
 export const isConfigured = () =>
   Boolean(process.env.GITHUB_CLIENT_ID && process.env.GITHUB_CLIENT_SECRET);
 
+// E9 : tous les comptes sont acceptés par défaut pour la démonstration.
+// En production, GITHUB_ALLOWED_LOGINS limite l'accès à des logins précis.
+export const isProfileAllowed = ({ login } = {}) => {
+  const allowed = (process.env.GITHUB_ALLOWED_LOGINS || '')
+    .split(',')
+    .map((value) => value.trim().toLowerCase())
+    .filter(Boolean);
+  if (allowed.length === 0) return true;
+  return typeof login === 'string' && allowed.includes(login.trim().toLowerCase());
+};
+
 function client() {
   return new GitHub(
     process.env.GITHUB_CLIENT_ID,

@@ -50,6 +50,7 @@ services:
       # Connexion GitHub (OAuth App) : identifiant et secret dans le .env, jamais dans le dépôt
       GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
       GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
+      GITHUB_ALLOWED_LOGINS: ${GITHUB_ALLOWED_LOGINS:-}
       GITHUB_CALLBACK_URL: ${GITHUB_CALLBACK_URL:-http://localhost:8080/api/auth/github/callback}
       # Relais TURN des appels : vide = STUN seulement (voir .env.example)
       TURN_URLS: ${TURN_URLS:-}
