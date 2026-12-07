@@ -13,7 +13,7 @@ import '../styles/pages.css';
 
 const MONTREAL = [45.5089, -73.5617];
 const COULEURS = { recherche: '#c62828', capture: '#2e8b4a', libere: '#2a4a7d' };
-const echapper = (texte) => String(texte ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+export const echapper = (texte) => String(texte ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const VIDE = { location: '', notes: '' };
 const aUnePosition = (x) => x.latitude !== null && x.latitude !== undefined && x.longitude !== null && x.longitude !== undefined;
 

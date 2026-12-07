@@ -45,7 +45,7 @@ const heureDe = (iso) => new Date(iso).toLocaleTimeString('fr-CA', { hour: '2-di
 const libelleAgent = (a) => `${a.badge_number} · ${nomAgent(a)}`;
 
 // Met en évidence chaque occurrence du terme cherché (sans tenir compte des majuscules) avec <mark>
-function surligner(texte, terme) {
+export function surligner(texte, terme) {
   if (!terme) return texte;
   const morceaux = [];
   const bas = texte.toLowerCase();
