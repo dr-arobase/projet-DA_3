@@ -10,6 +10,7 @@ process.env.JWT_SECRET = 'test-secret';
 process.env.SOCKET_ALLOWED_ORIGINS = 'http://localhost:5173,http://localhost:8080';
 
 const inactiveUsers = new Set();
+const sessionVersions = new Map();
 const query = jest.fn(async (_sql, [id]) => ({
   rows: [{
     id: Number(id),
@@ -17,6 +18,7 @@ const query = jest.fn(async (_sql, [id]) => ({
     role: 'policier',
     grade: 'sergent',
     is_active: !inactiveUsers.has(Number(id)),
+    session_version: sessionVersions.get(Number(id)) ?? 0,
   }],
 }));
 jest.unstable_mockModule('../../src/config/db.js', () => ({
@@ -84,6 +86,7 @@ afterEach(async () => {
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
   inactiveUsers.clear();
+  sessionVersions.clear();
 });
 
 afterAll(async () => {
@@ -91,6 +94,13 @@ afterAll(async () => {
 });
 
 describe('Socket.IO', () => {
+  test('refuse une nouvelle connexion avec une session révoquée', async () => {
+    sessionVersions.set(13, 1);
+    const err = await once(connect(signToken({ id: 13, session_version: 0 })), 'connect_error');
+
+    expect(err.message).toBe('Authentification Socket.IO échouée');
+  });
+
   test('refuse une connexion sans jeton', async () => {
     const err = await once(connect(), 'connect_error');
 
