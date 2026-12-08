@@ -208,6 +208,7 @@ describeDb('Intégration PostgreSQL', () => {
   describe('API /api/criminals (verrouillage optimiste, rôles, temps réel)', () => {
     let criminalId;
     let version;
+    let statistiquesAvantArchivage;
 
     test('POST crée un dossier au nom de l\'agent connecté', async () => {
       const res = await request(app)
@@ -330,6 +331,9 @@ describeDb('Intégration PostgreSQL', () => {
 
       expect(res.status).toBe(201);
       expect(res.body.alert).toMatchObject({ severity: 'urgent', issued_by: 'Test Jest' });
+      const stats = await request(app).get('/api/stats?periode=7').set('Authorization', bearer('superviseur'));
+      expect(stats.status).toBe(200);
+      statistiquesAvantArchivage = stats.body;
     });
 
     test('DELETE par un superviseur retire le dossier', async () => {
@@ -359,6 +363,16 @@ describeDb('Intégration PostgreSQL', () => {
         .set('Authorization', bearer('superviseur'))
         .send({ criminal_id: criminalId, location: 'Métro Mont-Royal' });
       expect(signalement.status).toBe(404);
+
+      const recents = await request(app).get('/api/sightings/recent?limit=500').set('Authorization', bearer('superviseur'));
+      expect(recents.body.every((s) => s.criminal_id !== criminalId)).toBe(true);
+      const alertes = await request(app).get('/api/alerts?limit=100').set('Authorization', bearer('superviseur'));
+      expect(alertes.body.data.some((a) => a.criminal_id === criminalId)).toBe(false);
+      const stats = await request(app).get('/api/stats?periode=7').set('Authorization', bearer('superviseur'));
+      expect(stats.status).toBe(200);
+      const somme = (points, cle) => points.reduce((total, point) => total + point[cle], 0);
+      expect(somme(stats.body.evolution.points, 'alertes')).toBe(somme(statistiquesAvantArchivage.evolution.points, 'alertes') - 1);
+      expect(somme(stats.body.evolution.points, 'signalements')).toBe(somme(statistiquesAvantArchivage.evolution.points, 'signalements') - 1);
     });
 
     test('réactiver remet le dossier dans le registre, tel qu\'il était', async () => {
@@ -370,6 +384,16 @@ describeDb('Intégration PostgreSQL', () => {
 
       const fiche = await request(app).get(`/api/criminals/${criminalId}`).set('Authorization', bearer('superviseur'));
       expect(fiche.status).toBe(200);
+
+      const recents = await request(app).get('/api/sightings/recent?limit=500').set('Authorization', bearer('superviseur'));
+      expect(recents.body.some((s) => s.criminal_id === criminalId)).toBe(true);
+      const alertes = await request(app).get('/api/alerts?limit=100').set('Authorization', bearer('superviseur'));
+      expect(alertes.body.data.some((a) => a.criminal_id === criminalId)).toBe(true);
+      const stats = await request(app).get('/api/stats?periode=7').set('Authorization', bearer('superviseur'));
+      expect(stats.status).toBe(200);
+      const somme = (points, cle) => points.reduce((total, point) => total + point[cle], 0);
+      expect(somme(stats.body.evolution.points, 'alertes')).toBe(somme(statistiquesAvantArchivage.evolution.points, 'alertes'));
+      expect(somme(stats.body.evolution.points, 'signalements')).toBe(somme(statistiquesAvantArchivage.evolution.points, 'signalements'));
 
       // On le retire de nouveau, pour que la suite du fichier le trouve comme avant (archivé)
       await request(app).delete(`/api/criminals/${criminalId}`).set('Authorization', bearer('superviseur'));

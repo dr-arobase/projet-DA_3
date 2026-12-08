@@ -70,7 +70,8 @@ export async function statistiques(periode = '30', { maintenant = new Date() } =
          (SELECT COUNT(*) FROM captures k
             WHERE k.capture_at AT TIME ZONE '${FUSEAU}' >= b.debut
               AND k.capture_at AT TIME ZONE '${FUSEAU}' < b.debut + ('1 ' || $1)::interval)::int AS captures,
-         (SELECT COUNT(*) FROM alert al WHERE al.archived_at IS NULL
+         (SELECT COUNT(*) FROM alert al LEFT JOIN criminal ac ON ac.id = al.criminal_id
+            WHERE al.archived_at IS NULL AND (al.criminal_id IS NULL OR ac.archived_at IS NULL)
             AND al.created_at AT TIME ZONE '${FUSEAU}' >= b.debut
             AND al.created_at AT TIME ZONE '${FUSEAU}' < b.debut + ('1 ' || $1)::interval)::int AS alertes,
          (SELECT COUNT(*) FROM sighting s JOIN criminal c ON c.id = s.criminal_id AND c.archived_at IS NULL
