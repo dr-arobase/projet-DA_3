@@ -126,6 +126,7 @@ jobs:
           curl -fsS -X POST http://localhost:8080/api/auth/login             -H 'Content-Type: application/json'             -d '{"badge_number":"inconnu","password":"x"}' -o /dev/null -w '%{http_code}' | grep -q 401
 
       - name: Tester les parcours navigateur en temps réel
+        # E45-E50 : présence, conflit, messagerie, droits, session et affichage mobile.
         run: npm run test:e2e
 
       - name: Journaux en cas d'échec
