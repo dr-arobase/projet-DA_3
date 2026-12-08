@@ -139,6 +139,17 @@ describe('appels à deux', () => {
 });
 
 describe('appels de groupe', () => {
+  test('refuse un agent qui n’est pas membre du groupe', async () => {
+    for (const evenement of ['group-call:join', 'group-call:status']) {
+      estMembre.mockResolvedValueOnce(false);
+      expect(await emettre(evenement, { groupId: GROUPE }))
+        .toEqual({ error: expect.stringContaining('membre') });
+    }
+
+    expect(estMembre).toHaveBeenCalledWith(GROUPE, 3);
+    expect(envoyerA).not.toHaveBeenCalled();
+  });
+
   test.each(['group-call:join', 'group-call:status'])('%s : données ou groupe mal formés refusés, sans lire la base', async (evenement) => {
     for (const payload of PAS_UN_OBJET) {
       expect(await emettre(evenement, payload)).toEqual({ error: 'Groupe invalide' });

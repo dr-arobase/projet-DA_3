@@ -52,7 +52,7 @@ Tester cinq échecs depuis une même IP, vérifier la réponse 429 et Retry-Afte
 E56 - Fin de session
 Ajouter des tests pour un JWT expiré, une session après déconnexion et une connexion Socket.IO avec session révoquée.
 
-E58 - Conversations Socket.IO
+E58 - Conversations Socket.IO [FAIT]
 Tester qu'un agent ne peut pas rejoindre la conversation privée ou le groupe d'un autre agent.
 
 E59 - Traversée de chemin
