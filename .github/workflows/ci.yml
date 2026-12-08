@@ -125,6 +125,24 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/api-docs/)" = 404
           curl -fsS -X POST http://localhost:8080/api/auth/login             -H 'Content-Type: application/json'             -d '{"badge_number":"inconnu","password":"x"}' -o /dev/null -w '%{http_code}' | grep -q 401
 
+      - name: Vérifier la limite de connexion derrière nginx
+        run: |
+          badge="E54-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          for essai in 1 2 3 4 5; do
+            statut=$(curl -sS -o /dev/null -w '%{http_code}' \
+              -X POST http://localhost:8080/api/auth/login \
+              -H 'Content-Type: application/json' \
+              -d "{\"badge_number\":\"$badge\",\"password\":\"mauvais\"}")
+            test "$statut" = 401
+          done
+          curl -sS -D /tmp/e54-headers -o /tmp/e54-body \
+            -X POST http://localhost:8080/api/auth/login \
+            -H 'Content-Type: application/json' \
+            -d "{\"badge_number\":\"$badge\",\"password\":\"mauvais\"}" \
+            -w '%{http_code}' | grep -q 429
+          grep -Eiq '^Retry-After: [0-9]+[[:space:]]*$' /tmp/e54-headers
+          grep -q 'Trop de tentatives' /tmp/e54-body
+
       - name: Tester les parcours navigateur en temps réel
         # E45-E50 : présence, conflit, messagerie, droits, session et affichage mobile.
         run: npm run test:e2e
