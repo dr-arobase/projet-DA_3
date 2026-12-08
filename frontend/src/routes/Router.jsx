@@ -12,6 +12,7 @@ import Diffusions from '../pages/Diffusions.jsx';
 import Annuaire from '../pages/Annuaire.jsx';
 import Statistiques from '../pages/Statistiques.jsx';
 import Utilisateurs from '../pages/Utilisateurs.jsx';
+import Archives from '../pages/Archives.jsx';
 import Messagerie from '../pages/Messagerie.jsx';
 import NoMatch from '../NoMatch.jsx';
 
@@ -36,6 +37,7 @@ export default function Router() {
           <Route path="annuaire" element={<Annuaire />} />
           <Route path="statistiques" element={<Statistiques />} />
           <Route path="utilisateurs" element={<Utilisateurs />} />
+          <Route path="archives" element={<Archives />} />
           <Route path="messagerie" element={<Messagerie />} />
           <Route path="carte" element={<Suspense fallback={<div className="page">Chargement de la carte…</div>}><Carte /></Suspense>} />
           <Route path="*" element={<NoMatch />} />

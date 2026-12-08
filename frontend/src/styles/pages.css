@@ -83,6 +83,10 @@
 .diffusion-vues { display: flex; gap: 6px; }
 .diffusion-vues button { padding: 6px 14px; border: 1px solid var(--bordure); border-radius: 999px; background: var(--surface); color: var(--texte-doux); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
 .diffusion-vues button[aria-pressed='true'] { border-color: var(--marine-700); background: var(--marine-700); color: #fff; }
+.archives-onglets button[aria-selected='true'] { border-color: var(--marine-700); background: var(--marine-700); color: #fff; }
+.archives-groupes { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.archives-groupes li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 16px 18px; }
+.archives-groupes small { width: 100%; color: var(--texte-doux); }
 .pages-sur-titre { color: var(--texte-doux); font-size: 12px; font-weight: 700; letter-spacing: .08em; }
 .diffusion-gravite { justify-self: start; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 800; text-transform: uppercase; }
 .diffusion-gravite.urgent { background: var(--danger-fond); color: var(--danger); }

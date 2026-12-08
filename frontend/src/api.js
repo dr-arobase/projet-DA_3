@@ -197,7 +197,10 @@ export const envoyerMessage = (recipient_id, body) =>
   requete('/api/messages', { method: 'POST', body: { recipient_id, body } });
 
 // Groupes de la messagerie
-export const listerGroupes = () => requete('/api/messages/groups');
+export const listerGroupes = (params = {}) => requete(`/api/messages/groups?${qs(params)}`);
+
+export const archiverGroupe = (id) => requete(`/api/messages/groups/${id}/archive`, { method: 'POST' });
+export const reactiverGroupe = (id) => requete(`/api/messages/groups/${id}/restore`, { method: 'POST' });
 
 export const creerGroupe = (name, member_ids) =>
   requete('/api/messages/groups', { method: 'POST', body: { name, member_ids } });

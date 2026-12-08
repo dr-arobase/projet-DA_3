@@ -129,6 +129,11 @@ ALTER TABLE audit_log ALTER COLUMN target_id DROP NOT NULL;
 -- Photo d'un groupe de discussion : changée par le créateur du groupe (même règles que la photo d'un agent)
 ALTER TABLE message_group ADD COLUMN IF NOT EXISTS avatar_url VARCHAR(500);
 
+-- Groupes archivés (#42) : le groupe et ses messages restent consultables depuis les Archives.
+ALTER TABLE message_group ADD COLUMN IF NOT EXISTS archived_at TIMESTAMPTZ;
+ALTER TABLE message_group ADD COLUMN IF NOT EXISTS archived_by INTEGER REFERENCES app_user(id) ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS idx_message_group_archived_at ON message_group(archived_at);
+
 -- Alertes et communiqués sans limite de caractères (demande du Product Owner, 11 novembre, #219).
 -- TEXT au lieu de VARCHAR(500); sans effet si c'est déjà fait. Seule la taille d'une requête (1 Mo) borne le message.
 ALTER TABLE alert ALTER COLUMN message TYPE TEXT;

@@ -30,6 +30,7 @@ export const IconeMegaphone = creer(<><path d="m3 11 16-6v14L3 13z" /><path d="M
 export const IconeMessage = creer(<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />);
 export const IconeRepere = creer(<><path d="M12 22s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z" /><circle cx="12" cy="10" r="2.5" /></>);
 export const IconeStats = creer(<path d="M5 21V10M12 21V4M19 21v-7" />);
+export const IconeArchive = creer(<><path d="M4 7h16v13H4z" /><path d="M3 4h18v3H3zM9 12h6" /></>);
 export const IconeGroupe = creer(<><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0" /><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6" /></>);
 export const IconeCloche = creer(<><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0" /></>);
 export const IconeAjoutPersonne = creer(<><circle cx="9" cy="8" r="4" /><path d="M2 21a7 7 0 0 1 14 0" /><path d="M19 8v6M16 11h6" /></>);

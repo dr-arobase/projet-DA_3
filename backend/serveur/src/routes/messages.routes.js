@@ -6,7 +6,7 @@ import {
 import { readAttachment } from '../middleware/attachment.middleware.js';
 import {
   getGroups, createGroup, getGroupMessages, sendGroupMessage, addGroupMembers, removeGroupMember,
-  uploadGroupAvatar, deleteGroupAvatar,
+  uploadGroupAvatar, deleteGroupAvatar, archiveGroup, restoreGroup,
 } from '../controllers/groups.controller.js';
 import { verifyToken } from '../middleware/auth.middleware.js';
 import { readAvatar } from '../middleware/upload.middleware.js';
@@ -25,6 +25,8 @@ router.get('/unread', getUnreadCount);
 // L'appartenance au groupe (et le rôle de créateur) est vérifiée dans le contrôleur.
 router.get('/groups', getGroups);
 router.post('/groups', createGroup);
+router.post('/groups/:groupId/archive', archiveGroup);
+router.post('/groups/:groupId/restore', restoreGroup);
 router.get('/groups/:groupId', getGroupMessages);
 router.post('/groups/:groupId/messages', sendGroupMessage);
 router.post('/groups/:groupId/members', addGroupMembers);
