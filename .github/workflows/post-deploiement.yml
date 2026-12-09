@@ -1,0 +1,39 @@
+name: Vérification post-déploiement
+
+on:
+  workflow_run:
+    workflows: [Intégration Continue]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verifier:
+    name: Frontend, connexion, API et Socket.IO
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SITE_URL: ${{ vars.SITE_URL || 'https://crimetracker-da3.westus2.cloudapp.azure.com' }}
+      POST_DEPLOY_BADGE: ${{ secrets.POST_DEPLOY_BADGE }}
+      POST_DEPLOY_PASSWORD: ${{ secrets.POST_DEPLOY_PASSWORD }}
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v5
+
+      - name: Installer Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Installer le client Socket.IO
+        run: npm ci
+        working-directory: backend
+
+      - name: Vérifier la mise en ligne
+        run: node scripts/verifier-apres-deploiement.mjs

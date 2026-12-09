@@ -55,16 +55,16 @@ Ajouter des tests pour un JWT expiré, une session après déconnexion et une co
 E58 - Conversations Socket.IO [FAIT]
 Tester qu'un agent ne peut pas rejoindre la conversation privée ou le groupe d'un autre agent.
 
-E59 - Traversée de chemin
+E59 - Traversée de chemin [FAIT]
 Ajouter des tests d'upload avec ../../.env, ..\\..\\secret et un faux type MIME. Vérifier attachment.middleware.js.
 
-E62 - Règles de mot de passe
+E62 - Règles de mot de passe [FAIT]
 Tester moins de 8 caractères, mot de passe égal au matricule et plus de 72 octets.
 
-E73 - Vérification après déploiement
+E73 - Vérification après déploiement [FAIT]
 Ajouter un workflow testant la page frontend, la connexion, /api/auth/me et Socket.IO après chaque mise en ligne.
 
-E74 - Test de charge
+E74 - Test de charge [FAIT]
 Créer un script qui ouvre 20 connexions Socket.IO, diffuse des alertes et note les erreurs ainsi que la mémoire utilisée.
 
 DOCUMENTATION ET EQUIPE

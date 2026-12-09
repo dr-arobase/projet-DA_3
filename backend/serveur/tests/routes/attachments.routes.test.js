@@ -66,11 +66,11 @@ function base({ destinataireActif = true, membres = [MOI, 2], message = null } =
       uploadedBytes += params[2];
       return { rows: [{ user_id: params[0] }] };
     }
-    if (sql.includes('FROM app_user WHERE id')) {
-      return { rows: [{ id: params[0], is_active: destinataireActif }] };
-    }
     if (sql.includes('FROM message_group g WHERE g.id')) {
       return { rows: [{ id: params[0], name: 'Patrouille', created_by: MOI, members: membres.map((id) => ({ id })) }] };
+    }
+    if (sql.includes('FROM app_user WHERE id')) {
+      return { rows: [{ id: params[0], is_active: destinataireActif }] };
     }
     if (sql.includes('INSERT INTO message')) {
       return { rows: [{ id: 50, sender_id: params[0], body: params[2], attachment_name: params[4], attachment_kind: params[7] }] };
@@ -115,6 +115,19 @@ describe('POST /api/messages/attachments', () => {
     expect(insert.slice(0, 3)).toEqual([MOI, 2, '']);
     expect(insert.slice(4)).toEqual(['suspect.png', 'image/png', PNG.length, 'image']); // sans le chemin
     expect(emitToUsers).toHaveBeenCalledWith([2, MOI], 'message:new', expect.objectContaining({ id: 50 }));
+  });
+
+  test.each([
+    ['../../.env', '.env'],
+    ['..\\..\\secret', 'secret'],
+  ])('201 : le nom %s ne peut pas sortir du dossier des pièces jointes', async (nom, nomNettoye) => {
+    base();
+    const res = await envoyer(PNG, 'image/png', { recipient_id: 2, name: nom });
+
+    expect(res.status).toBe(201);
+    const insert = query.mock.calls.find(([sql]) => sql.includes('INSERT INTO message'))[1];
+    expect(insert[4]).toBe(nomNettoye);
+    expect(path.dirname(writeFile.mock.calls[0][0])).toBe(ATTACHMENTS_DIR);
   });
 
   test('201 : un GIF animé est accepté comme image', async () => {
