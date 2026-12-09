@@ -362,7 +362,6 @@ Décisions prises :
 •   Si R5 (#181) n'est pas dans `main` au gel du vendredi 27 novembre, il est coupé selon l'ordre d'abandon.
 •   Prochaine priorité : appliquer `deploy/EXPLOITATION.md` sur Azure, puis l'essai d'un appel en 4G avec le relais TURN (#188).
 
-**Bloc de reprise documentaire — dimanche 6 décembre 2026**
 Présence : Eric (reprise technique sur la branche `feature/merge-main-reprise-taches`)
 Tickets suivis : documentation sécurité, permissions et exploitation
 Ce qui a avancé :
@@ -372,3 +371,25 @@ Ce qui a avancé :
 • La procédure de rotation de `JWT_SECRET` a été ajoutée dans `docs/rotation-jwt-secret.md`.
 Vérifications : suites backend (897 réussis, 60 ignorés), frontend (81 réussis), lint backend/frontend et build frontend validés avant ce bloc.
 Décision : aucune clé réelle ni donnée de production n'est écrite dans le dépôt; les opérations Azure restent à exécuter par un opérateur autorisé.
+
+**Bloc de reprise des tests — lundi 7 décembre 2026**
+Présence : Eric (Lenrics-01)
+Contributions :
+• Reprise de la branche après intégration de `main` et vérification des contrôles de sécurité.
+• Ajout et validation des scénarios Playwright E45 à E50 : temps réel, conflit de modification, messagerie, permissions, session et affichage mobile.
+• Ajout des tests CSRF E52 et du contrôle de limite de connexion derrière nginx E54.
+• Ajout de la révocation des sessions Socket.IO E56 et des tests d’isolation des conversations E58.
+• Vérification des suites backend concernées et correction des écarts détectés pendant la reprise.
+Ce qui reste : la revue par un coéquipier et la fusion dans `main` doivent encore être faites par l’équipe.
+Décisions : conserver une PR unique de reprise pour faciliter la revue des tests et de la documentation.
+
+**Bloc de finition — mercredi 9 décembre 2026**
+Présence : Eric (Lenrics-01)
+Contributions :
+• E59 : tests contre la traversée de chemin dans les noms de pièces jointes et contre les types MIME falsifiés.
+• E62 : vérification des règles de mot de passe : moins de 8 caractères, matricule comme mot de passe et dépassement de 72 octets.
+• E73 : ajout du workflow de vérification post-déploiement pour le frontend, la connexion, `/api/auth/me` et Socket.IO.
+• E74 : ajout du script de charge ouvrant 20 connexions Socket.IO, diffusant une alerte et mesurant les erreurs ainsi que la mémoire RSS.
+• Mise à jour de la documentation d’exploitation et du suivi des tâches.
+Ce qui reste : le workflow post-déploiement nécessite les secrets `POST_DEPLOY_BADGE` et `POST_DEPLOY_PASSWORD`; le test de charge doit être exécuté sur un environnement autorisé. Les contributions documentaires restantes seront traitées dans une prochaine PR.
+Décisions : ne pas présenter les vérifications de production comme exécutées tant que les accès et les secrets n’ont pas été fournis.
