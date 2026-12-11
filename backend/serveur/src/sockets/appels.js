@@ -38,7 +38,6 @@ export function registerCallHandlers(socket, { estConnecte, envoyerA, laisserApp
   const moi = socket.user;
   const repondre = (ack, resultat) => { if (typeof ack === 'function') ack(resultat); };
 
-  // Destinataire valide : un autre agent, connecté en ce moment
   // Fin d'un appel jamais décroché : on l'oublie et, s'il le faut, on laisse un « Appel manqué »
   const clore = (callId, manque) => {
     const i = invitations.get(callId);
@@ -71,7 +70,8 @@ export function registerCallHandlers(socket, { estConnecte, envoyerA, laisserApp
     const from = { id: moi.id, badge_number: moi.badge_number };
     invitations.set(callId, { from, to, video, expire: Date.now() + DUREE_SONNERIE, accepted: false });
     // Filet de sécurité : sans nouvelles de l'appelant (onglet fermé), l'invitation finit en appel manqué
-    setTimeout(() => clore(callId, true), DUREE_SONNERIE + 5000).unref?.();
+    // Décroché entre-temps : l'appel est en cours, on garde l'invitation pour relayer la signalisation
+    setTimeout(() => { if (!invitations.get(callId)?.accepted) clore(callId, true); }, DUREE_SONNERIE + 5000).unref?.();
 
     // Hors ligne : ça sonnera s'il se connecte avant la fin de la sonnerie
     if (!estConnecte(to)) return repondre(ack, { ok: true, horsLigne: true });

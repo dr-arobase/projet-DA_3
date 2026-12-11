@@ -4,7 +4,7 @@
  */
 import { jest, describe, test, expect, beforeEach } from '@jest/globals';
 import {
-  registerCallHandlers, nettoyerSignal, livrerAppelsEnAttente, oublierInvitations,
+  registerCallHandlers, nettoyerSignal, livrerAppelsEnAttente, oublierInvitations, DUREE_SONNERIE,
 } from '../../src/sockets/appels.js';
 
 const CALL = 'appel-1234-abcd';
@@ -215,6 +215,23 @@ describe('appels manqués entre agents connectés', () => {
     socket.handlers['call:end']({ to: 2, callId: CALL });
     await attendre();
     expect(laisserAppelManque).not.toHaveBeenCalled();
+  });
+
+  test('décroché et toujours en cours après la sonnerie : ni « appel manqué », ni coupure de la signalisation', async () => {
+    jest.useFakeTimers();
+    try {
+      const appelee = creerSocketAgent(2);
+      socket.handlers['call:invite']({ to: 2, callId: CALL }, jest.fn());
+      appelee.handlers['call:accept']({ to: 3, callId: CALL });
+      await jest.advanceTimersByTimeAsync(DUREE_SONNERIE + 10_000);
+      expect(laisserAppelManque).not.toHaveBeenCalled();
+
+      envoyerA.mockClear();
+      appelee.handlers['call:end']({ to: 3, callId: CALL });
+      expect(envoyerA).toHaveBeenCalledWith(3, 'call:end', { callId: CALL, from: 2 });
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   test('refusé exprès : pas d\'appel manqué ; sans réponse : appel manqué', async () => {

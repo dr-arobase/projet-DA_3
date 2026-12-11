@@ -16,6 +16,7 @@ vi.mock('socket.io-client', () => ({
       on: (e, h) => { (gestionnaires[e] ??= []).push(h); },
       off: () => {},
       disconnect: vi.fn(),
+      connect: vi.fn(),
       recevoir: (e, p) => (gestionnaires[e] ?? []).forEach((h) => h(p)),
     };
     sockets.push(s);
@@ -49,6 +50,23 @@ describe('Temps réel : coupure et reconnexion (R1)', () => {
     afficher();
     act(() => sockets[0].recevoir('connect'));
     expect(etat()).toContain('en ligne | reconnexions 0');
+  });
+
+  test('coupé par le serveur (mot de passe changé) : se relie seul; coupure réseau : Socket.IO s\'en charge', () => {
+    vi.useFakeTimers();
+    try {
+      afficher();
+      const s = sockets[0];
+      act(() => s.recevoir('connect'));
+      act(() => s.recevoir('disconnect', 'transport close'));
+      act(() => vi.advanceTimersByTime(5000));
+      expect(s.connect).not.toHaveBeenCalled();
+      act(() => s.recevoir('disconnect', 'io server disconnect'));
+      act(() => vi.advanceTimersByTime(5000));
+      expect(s.connect).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   test('coupure : l\'état passe hors ligne; retour : une reconnexion, avec ce qui a été rattrapé', () => {

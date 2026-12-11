@@ -20,7 +20,7 @@ Puis ouvrir **http://localhost:8080**.
 
 - Au premier démarrage, l'API crée les tables et insère les données de démonstration (`backend/serveur/database/schema.sql` et `seed.sql`).
 - Les données vivent dans un volume Docker : elles **survivent** à `docker compose down` et à un redémarrage. Pour repartir de zéro : `docker compose down -v`.
-- La documentation de l'API (Swagger) est sur http://localhost:8080/api-docs.
+- La documentation de l'API (Swagger) est fermée avec Docker, comme en production. Elle est ouverte en développement (`npm run dev`) : http://localhost:3000/api-docs.
 - Avant le premier démarrage, copier `.env.example` en `.env` à la racine et définir `JWT_SECRET` avec une valeur aléatoire (32 octets ou plus sont recommandés). Par exemple, générer une valeur avec `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"` puis la copier dans `.env`. Sans ce secret, Docker et l'API refusent de démarrer. Pour `npm run dev`, définir aussi `JWT_SECRET` dans `backend/.env`.
 - Les valeurs par défaut suffisent en local. Pour les changer, copier `.env.example` en `.env` à la racine.
 - `JWT_SECRET` doit être défini dans le fichier `.env` à la racine. Il signe les jetons de session ; utiliser une chaîne aléatoire longue et unique en environnement de développement et de production. La valeur par défaut de `compose.yml` n'est qu'un exemple local et ne doit pas être utilisée en production.
@@ -56,7 +56,7 @@ docker compose exec api node scripts/compte-equipe.js     # avec Docker
 cd backend && node scripts/compte-equipe.js               # sans Docker (npm run dev)
 ```
 
-> Ces comptes ne sont créés que dans une base **vide**. Si votre base a été créée avant l'ajout de ces mots de passe, réinitialisez-la (`docker compose down -v`) ou, dans `backend/`, lancez `node scripts/set-passwords.js Alpha2026!` (change le mot de passe de **tous** les comptes).
+> Ces comptes ne sont créés que dans une base **vide**. Si votre base a été créée avant l'ajout de ces mots de passe, réinitialisez-la (`docker compose down -v`) ou, dans `backend/`, lancez `node scripts/set-passwords.js Alpha2026! --oui` (change le mot de passe de **tous** les comptes).
 
 **Double authentification** (facultative, tous les comptes) : dans « Mon profil », « Activer la double authentification », puis scanner le code QR avec Google Authenticator ou Microsoft Authenticator. À la connexion suivante, le code à 6 chiffres est demandé après le mot de passe (ou après GitHub). Les comptes de démonstration ne l'ont pas : ils se connectent avec le mot de passe seul. Voir la décision 19 de `docs/03-conception.md`.
 

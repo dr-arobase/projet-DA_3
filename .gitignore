@@ -15,3 +15,5 @@ backend/serveur/src/uploads/avatars/*
 backend/serveur/src/uploads/photos/*
 !backend/serveur/src/uploads/photos/.gitkeep
 backend/serveur/src/uploads/messages/
+test-results/
+playwright-report/

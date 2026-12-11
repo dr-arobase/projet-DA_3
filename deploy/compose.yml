@@ -84,7 +84,8 @@ services:
       api:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://localhost/"]
+      # 127.0.0.1 et non localhost : dans Alpine, localhost donne d'abord ::1, que nginx n'écoute pas
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/"]
       interval: 10s
       timeout: 3s
       start_period: 5s

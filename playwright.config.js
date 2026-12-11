@@ -6,7 +6,8 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   reporter: 'list',
   use: {
-    baseURL: process.env.E2E_BASE_URL || 'http://127.0.0.1:8080',
+    // localhost, pas 127.0.0.1 : l'API n'accepte que les origines de SOCKET_ALLOWED_ORIGINS
+    baseURL: process.env.E2E_BASE_URL || 'http://localhost:8080',
     browserName: 'chromium',
     headless: true,
   },
