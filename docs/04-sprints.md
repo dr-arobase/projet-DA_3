@@ -346,6 +346,22 @@ Mis à jour à chaque bloc (mercredi et vendredi). La décision prise est aussi 
 | Ven. 13 novembre | 21 | R2 (5 points, PR #235) | Le test de deux écritures simultanées est dans `main` : R2 est terminé. Demandes du PO #202 (les policiers diffusent des alertes) et #219 (sans limite de caractères, PR #226) livrées, hors vélocité. |
 | Mer. 18 novembre | 18 | R6 (3 points, PR #236) | Présence fiable dans `main` avec ses tests. #220 (modifier et retirer une diffusion, PR #238) livrée, hors vélocité. La restructuration du dépôt (#200) est reportée : des PR étaient encore ouvertes. |
 | Ven. 20 novembre | 10 | R1 (8 points) | Le test automatisé de la reconnexion (PR #243) complète R1, dans `main` depuis le 11 novembre (PR #204) : R1 est compté terminé. Restent R3 (site final, Massyle) et R5 (test à deux navigateurs, Eric). Si R5 n'est pas dans `main` au gel du 27 novembre, il est coupé selon l'ordre d'abandon. #221, #222 et #223 passent après R3 et R5. |
+| Mer. 25 novembre | 10 | — | Appels sur réseaux lents et corrections visuelles en ligne ([#248](https://github.com/dr-arobase/projet-DA_3/pull/248), [#249](https://github.com/dr-arobase/projet-DA_3/pull/249)). R3 attend les réglages Azure. |
+| Ven. 27 novembre | 5 | — | Gel. R5 n'est pas dans `main` : ses 5 points sont coupés, selon la règle du 20 novembre. Reste R3. |
+| Mer. 2 décembre | 5 | — | [#250](https://github.com/dr-arobase/projet-DA_3/pull/250) : archivage (#221, demande du PO), statistiques et mot de passe oublié, hors vélocité. Une partie est arrivée après le gel. |
+| Jeu. 3 décembre | 5 | — | Échéance. Le site est en ligne, mais R3 n'est pas terminé : `finale-v1` n'est pas posée et il reste des réglages Azure. |
+
+### Bilan du sprint 3
+
+Écrit le 10 décembre par Massyle, après l'échéance, d'après `main`, les tickets et les PR.
+
+1. **Points engagés** : 26 (R1 8, R2 5, R3 5, R5 5, R6 3).
+2. **Points livrés** : 16 (R1, R2 et R6, avec leurs tests dans `main`). Seul R6 respecte toute notre définition de « terminé » : sa PR #236 est approuvée par un coéquipier. Les PR #204 (R1) et #235 (R2) n'ont pas de revue.
+3. **Vélocité réelle** : **16 points** en quatre semaines (19 au sprint 1, 20 au sprint 2).
+4. **Récits abandonnés ou non terminés** : R5 coupé au gel; Eric l'a repris ensuite : le test à deux navigateurs est dans `main` depuis le 10 décembre (PR [#252](https://github.com/dr-arobase/projet-DA_3/pull/252)), après l'échéance, donc non compté dans la vélocité. R3 en partie : site en ligne en HTTPS, HSTS et surveillance en place, Swagger fermé d'office par la PR #252 (#194), mais données de démonstration à charger (#209), sauvegarde (#184) et relais TURN (#188) à confirmer sur Azure.
+5. **Écarts** : `finale-v1` absente à l'échéance du 3 décembre; nouveautés ajoutées après le gel; aucune des 19 PR de Massyle revue avec une approbation; travail inégal entre les membres; journal de Massyle complété après coup.
+
+**Demandes du PO, hors vélocité** : #202, #219 et #220 livrées; #221 livrée par Massyle (PR #250); #222 (page « Archives ») livrée par Eric après l'échéance (PR #252; il manque le bouton pour archiver un groupe); #223 ouverte.
 
 ---
 

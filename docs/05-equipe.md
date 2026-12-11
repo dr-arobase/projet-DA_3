@@ -13,7 +13,18 @@
 
 ---
 
-## Rituels
+## Sprint 3 — toute l'équipe
+
+Établi le 10 décembre d'après GitHub, pour les PR fusionnées dans `main` depuis la fin de la bêta (31 octobre).
+
+| Membre | PR fusionnées | Dont approuvées par un coéquipier | PR revues | Récits engagés |
+|---|---:|---:|---:|---|
+| **Massyle** | 19 | 0 | 4 | R3 (en partie) |
+| **Chrysler** | 16 | 6 | — (voir sa ligne) | R2, R6 (terminés) |
+| **Michael** | 2 | 1 | 0 | R1 (terminé), R4 hors engagement (en partie) |
+| **Eric** | 1 (PR #252, 10 décembre) | 1 | 9 | R5 (coupé au gel, terminé après l'échéance) |
+
+Le nombre de PR ne dit pas la taille du travail; il montre surtout que les revues ont manqué et que le travail n'a pas été réparti également.
 
 ## Sprint 3 — ligne de Michael
 
@@ -28,19 +39,31 @@
 |---|---|---|---|
 | **Chrysler** | #202 (un policier diffuse une alerte), #187 (modifier un dossier sans effacer les champs absents), FC2 / #98 (conflit de version affiché à l'écran), #84 (en partie) | Diffusion d'alerte ouverte aux policiers, communiqué réservé (403), caractères invisibles refusés dans les alertes (12-13 nov.); modification partielle d'un dossier et formulaire « Modifier le dossier » avec gestion du 409 et brouillon gardé, 5 tests d'interface et un test sur PostgreSQL (13 nov.); correction du journal `TOTP_RESET` écrit sans `await` (13 nov.); `criminal_id` non numérique → 400 sur les signalements (10 nov., PR en revue); revues des PR #170, #168, #169 et #163 à #167 | [#228](https://github.com/dr-arobase/projet-DA_3/pull/228), [#229](https://github.com/dr-arobase/projet-DA_3/pull/229), [#230](https://github.com/dr-arobase/projet-DA_3/pull/230) (fusionnées le 13 nov. par l'auteur, sans relecture préalable : relecture demandée après coup) |
 
+## Sprint 3 — ligne d'Eric
+
+Écrite par Massyle d'après GitHub; à relire et à compléter par Eric.
+
+| Membre | Récits et tickets | Réalisé | Demandes de tirage |
+|---|---|---|---|
+| **Eric** | R5 (#181, test à deux navigateurs), sécurité (#81, #82, #211, #214, #215), #222 (page « Archives ») | **Revues** : #195, #196, #197, #236, #238 et #240 à #243. **Code, dans `main` depuis le 10 décembre** (avec deux commits de correction de Massyle après sa revue) : sécurité et déploiement (12 nov.); puis, du 6 au 9 décembre, scénarios Playwright, tests CSRF, XSS et WebSocket, révocation des sessions, page « Archives », quota des pièces jointes, contrôles de sécurité dans la CI et documentation des permissions | [#252](https://github.com/dr-arobase/projet-DA_3/pull/252) |
+
 ## Sprint 3 — ligne de Massyle
 
 | Membre | Récits et tickets | Réalisé | Demandes de tirage |
 |---|---|---|---|
-| **Massyle** | R3 (#207, site final en ligne), #73 et #86 (compte 1 / 2, décision 18), #194 (Swagger fermé), #180 (HSTS), #184 (sauvegarde), #185 (mémoire), #209 (données de démonstration), #104 (README final) | **Product Owner** : engagement et ordre d'abandon du sprint 3 (3 nov.); demandes du PO transformées en tickets avec critères et points (#202, #219 à #223); tableau du Project tenu à jour. **Code** : plan de corrections fusionné le 4 nov. (#161 à #170 : TURN, Swagger complet, 404 JSON, SQLite retiré, file du géocodage, verrouillage optimiste, journal d'audit, textes invisibles); appels de groupe et photos (#203); double authentification par application pour tous les comptes, avec codes de secours, blocage et réinitialisation par la direction (#225); alertes et communiqués sans limite (#226); Swagger fermé en production, CSP et 13 dossiers fictifs (#224); HSTS, sauvegarde quotidienne, journaux limités, surveillance du site et marche à suivre sur Azure (`deploy/EXPLOITATION.md`). **Revues** : #195, #196 et #197 de Michael (corrections poussées sur #197 à sa demande). Les PR #224 à #226 ont été fusionnées sans revue d'un coéquipier | [#161](https://github.com/dr-arobase/projet-DA_3/pull/161) à [#170](https://github.com/dr-arobase/projet-DA_3/pull/170), [#201](https://github.com/dr-arobase/projet-DA_3/pull/201), [#203](https://github.com/dr-arobase/projet-DA_3/pull/203), [#224](https://github.com/dr-arobase/projet-DA_3/pull/224), [#225](https://github.com/dr-arobase/projet-DA_3/pull/225), [#226](https://github.com/dr-arobase/projet-DA_3/pull/226) |
+| **Massyle** | R3 (#207, site final en ligne), #73 et #86 (compte 1 / 2, décision 18), #194 (Swagger fermé), #180 (HSTS), #184 (sauvegarde), #185 (mémoire), #209 (données de démonstration), #104 (README final) | **Product Owner** : engagement et ordre d'abandon du sprint 3 (3 nov.); demandes du PO transformées en tickets avec critères et points (#202, #219 à #223); tableau du Project tenu à jour. **Code** : plan de corrections fusionné le 4 nov. (#161 à #170 : TURN, Swagger complet, 404 JSON, SQLite retiré, file du géocodage, verrouillage optimiste, journal d'audit, textes invisibles); appels de groupe et photos (#203); double authentification par application pour tous les comptes, avec codes de secours, blocage et réinitialisation par la direction (#225); alertes et communiqués sans limite (#226); Swagger fermé en production, CSP et 13 dossiers fictifs (#224); HSTS, sauvegarde quotidienne, journaux limités, surveillance du site et marche à suivre sur Azure (`deploy/EXPLOITATION.md`). **Revues** : #195, #196 et #197 de Michael (corrections poussées sur #197 à sa demande). **Fin du sprint** : appels sur réseaux lents et corrections visuelles (#248, #249); archivage et réactivation des dossiers (#221), statistiques par période, mot de passe oublié et failles des dépendances (#250). Aucune de ses 19 PR n'a été approuvée par un coéquipier | [#161](https://github.com/dr-arobase/projet-DA_3/pull/161) à [#170](https://github.com/dr-arobase/projet-DA_3/pull/170), [#201](https://github.com/dr-arobase/projet-DA_3/pull/201), [#203](https://github.com/dr-arobase/projet-DA_3/pull/203), [#224](https://github.com/dr-arobase/projet-DA_3/pull/224), [#225](https://github.com/dr-arobase/projet-DA_3/pull/225), [#226](https://github.com/dr-arobase/projet-DA_3/pull/226), [#245](https://github.com/dr-arobase/projet-DA_3/pull/245), [#248](https://github.com/dr-arobase/projet-DA_3/pull/248) à [#250](https://github.com/dr-arobase/projet-DA_3/pull/250) |
 
 **Organisation de l'équipe (Massyle, PO)** :
 
-- **Plan de l'équipe en ligne** ([page du plan](https://claude.ai/artifact/14CDYX9ZTzaYGyy4uLLa5F)) : chaque tâche du sprint 3 a un responsable, une gravité, une échéance, un critère « Terminé quand » et l'endroit où elle se trouve (ticket, PR, fichier). Chacun coche ses tâches sur la page; l'avancement de chaque personne s'affiche (tâches terminées sur le total).
-- **Vérification des tâches contre le code** : une tâche n'est cochée que si elle est vraiment dans `main` (PR fusionnée, tests verts, site en ligne essayé). Chaque tâche porte la date et le résultat de la dernière vérification (« fait », « en partie », « pas fait »); une tâche cochée à tort est décochée.
+- **Plan de l'équipe en ligne**, créé par Massyle le 2 novembre pour assigner les tâches ([page du plan](https://claude.ai/artifact/14CDYX9ZTzaYGyy4uLLa5F)) : chaque tâche du sprint 3 a un responsable, une gravité, une échéance, un critère « Terminé quand » et l'endroit où elle se trouve (ticket, PR, fichier). Chacun coche ses tâches sur la page; l'avancement de chaque personne s'affiche (tâches terminées sur le total).
+- **La règle du plan (11 novembre)** : une tâche n'est cochée que si elle est vraiment dans `main` (PR fusionnée, tests verts, site en ligne essayé). Chaque tâche porte la date et le résultat de la dernière vérification (« fait », « en partie », « pas fait »); une tâche cochée à tort est décochée.
 - **Une page de tâches par personne**, ligne par ligne, envoyée au coéquipier qui la demande (Chrysler, 100 tâches), pour savoir quoi faire sans chercher dans le plan.
 - **Les tickets suivent le plan** : un ticket ouvert pour chaque problème vu sur le site en ligne; un ticket fermé sans correction est rouvert avec ce qui manque.
 - **Chaque mercredi**, un message à l'équipe : les tâches en retard, par personne, tirées du plan.
+
+---
+
+## Rituels
 
 | Rituel | Quand | Durée | Comment |
 |---|---|---|---|
