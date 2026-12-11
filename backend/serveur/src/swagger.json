@@ -1777,6 +1777,54 @@
         }
       }
     },
+    "/api/messages/groups/{groupId}/archive": {
+      "parameters": [
+        {
+          "name": "groupId",
+          "in": "path",
+          "required": true,
+          "description": "Identifiant du groupe",
+          "schema": { "type": "integer", "minimum": 1 }
+        }
+      ],
+      "post": {
+        "tags": ["Messages"],
+        "summary": "Archiver un groupe",
+        "description": "Archive le groupe; seuls le créateur ou la direction peuvent le faire.",
+        "responses": {
+          "200": { "description": "Groupe archivé" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
+    "/api/messages/groups/{groupId}/restore": {
+      "parameters": [
+        {
+          "name": "groupId",
+          "in": "path",
+          "required": true,
+          "description": "Identifiant du groupe",
+          "schema": { "type": "integer", "minimum": 1 }
+        }
+      ],
+      "post": {
+        "tags": ["Messages"],
+        "summary": "Restaurer un groupe",
+        "description": "Restaure un groupe archivé; seuls le créateur ou la direction peuvent le faire.",
+        "responses": {
+          "200": { "description": "Groupe restauré" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
     "/api/messages/attachments": {
       "post": {
         "tags": [

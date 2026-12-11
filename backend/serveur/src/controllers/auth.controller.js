@@ -327,6 +327,17 @@ export const changePassword = async (req, res) => {
   try {
     const result = await authService.changePassword(req.user.id, old_password, new_password);
     disconnectUser(req.user.id);
+    // Le changement de mot de passe révoque l'ancien jeton. On remet donc
+    // immédiatement une session fraîche pour que l'agent reste connecté.
+    const account = await getAccountAuthInfo(req.user.id);
+    const token = signToken({
+      id: account.id,
+      badge_number: account.badge_number,
+      role: account.role,
+      grade: account.grade,
+      session_version: account.session_version,
+    });
+    poserSession(res, token, false);
     return res.json(result);
   } catch (error) {
     if (error.message === 'WRONG_PASSWORD') {

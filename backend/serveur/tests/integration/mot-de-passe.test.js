@@ -89,6 +89,7 @@ describeDb('Mot de passe oublié (PostgreSQL)', () => {
       .set('X-CSRF-Token', csrf ?? '')
       .send({ old_password: temporaire, new_password: 'NouveauMotDePasse!' });
     expect(change.status).toBe(200);
+    cookieAgent = change.headers['set-cookie'].map((c) => c.split(';')[0]).join('; ');
 
     const registre = await request(app).get('/api/criminals').set('Cookie', cookieAgent);
     expect(registre.status).toBe(200);

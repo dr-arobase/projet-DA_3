@@ -29,10 +29,11 @@ const BADGE_2 = 'TEST-JEST-2'; // second agent, pour les groupes de la messageri
 const PASSWORD = 'MotDePasseTest!';
 let userId;
 let userId2;
+let sessionVersion = 0;
 
 // Jetons signés pour l'utilisateur de test, avec le rôle voulu (RBAC)
 const bearer = (role = 'policier') =>
-  `Bearer ${signToken({ id: userId, badge_number: BADGE, role, grade: 'sergent_autres_fonctions' })}`;
+  `Bearer ${signToken({ id: userId, badge_number: BADGE, role, grade: 'sergent_autres_fonctions', session_version: sessionVersion })}`;
 
 async function cleanUp() {
   const byTestUser = '(SELECT id FROM app_user WHERE badge_number = $1)';
@@ -136,6 +137,7 @@ describeDb('Intégration PostgreSQL', () => {
         .set('Authorization', `Bearer ${token}`);
 
       expect(res.status).toBe(200);
+      sessionVersion += 1;
     });
 
     test('un jeton copié avant la déconnexion reçoit 401', async () => {
@@ -173,7 +175,7 @@ describeDb('Intégration PostgreSQL', () => {
           if (id === Number(userId)) disconnectUser(id);
         });
         socket = ioClient(`http://localhost:${httpServer.address().port}`, {
-          auth: { token: signToken({ id: userId, role: 'policier' }) },
+          auth: { token: signToken({ id: userId, role: 'policier', session_version: sessionVersion }) },
           reconnection: false,
         });
         await new Promise((resolve, reject) => {
@@ -427,7 +429,7 @@ describeDb('Intégration PostgreSQL', () => {
   });
 
   describe('API /api/messages/groups (groupes de la messagerie)', () => {
-    const agent2 = () => `Bearer ${signToken({ id: userId2, badge_number: BADGE_2, role: 'policier' })}`;
+    const agent2 = () => `Bearer ${signToken({ id: userId2, badge_number: BADGE_2, role: 'policier', session_version: 0 })}`;
     let groupId;
 
     test('création : le créateur et le membre choisi sont dans le groupe', async () => {
