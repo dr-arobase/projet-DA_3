@@ -29,7 +29,7 @@
     "@emnapi/runtime": "^1.11.3",
     "@eslint/js": "^10.0.1",
     "eslint": "^10.13.0",
-    "globals": "^17.13.0",
+    "globals": "^17.15.0",
     "jest": "^30.5.2",
     "socket.io-client": "^4.8.4",
     "supertest": "^7.3.0"
