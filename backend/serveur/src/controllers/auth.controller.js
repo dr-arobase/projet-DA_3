@@ -183,6 +183,10 @@ export const loginCode = async (req, res) => {
     poserSession(res, token, etape.seSouvenir === true);
     return res.json({ message: 'Connexion réussie', user: await authService.getCurrentUser(user.id) });
   } catch (error) {
+    // Le blocage par compte est dans verifier() ; ici, l'échec compte aussi pour l'adresse IP
+    if (error.message === 'CODE_INVALIDE') {
+      await req.recordLoginFailure().catch((err) => console.error('Impossible de compter un code incorrect:', err));
+    }
     const reponse = erreurCode(res, error);
     if (reponse) return reponse;
     if (error.message === 'INVALID_CREDENTIALS' || error.message === 'TOTP_INACTIVE') {

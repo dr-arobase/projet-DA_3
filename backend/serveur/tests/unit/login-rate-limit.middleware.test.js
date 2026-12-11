@@ -93,6 +93,14 @@ describe('limitation des tentatives de connexion', () => {
     expect((await attempt(secondApi, '198.51.100.14', 'PL-005')).status).toBe(401);
   });
 
+  test('sans matricule (code à 6 chiffres) : compté par IP, sans bloquer les autres agents', async () => {
+    for (let i = 0; i < 100; i += 1) {
+      expect((await attempt(firstApi, '198.51.100.20', '')).status).toBe(401);
+    }
+    expect((await attempt(firstApi, '198.51.100.20', '')).status).toBe(429);
+    expect((await attempt(firstApi, '198.51.100.21', '')).status).toBe(401);
+  });
+
   test('réinitialise le compteur après la fenêtre de quinze minutes', async () => {
     for (let i = 0; i < 5; i += 1) {
       await attempt(firstApi, '198.51.100.15');

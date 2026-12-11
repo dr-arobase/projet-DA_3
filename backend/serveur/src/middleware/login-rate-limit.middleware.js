@@ -14,7 +14,7 @@ const READ_ATTEMPTS = `
 
 const RECORD_FAILURE = `
   INSERT INTO login_rate_limit (client_key, window_start, failed_attempts)
-  VALUES ($1, $2, 1), ($3, $2, 1)
+  SELECT cle, $2, 1 FROM (SELECT $1 AS cle UNION SELECT $3) AS cles WHERE true
   ON CONFLICT (client_key) DO UPDATE SET
     window_start = EXCLUDED.window_start,
     failed_attempts = CASE
@@ -40,7 +40,8 @@ export async function limitLoginAttempts(req, res, next) {
       .update(`${dimension}:${value}`)
       .digest('hex');
     const ipKey = keyFor('ip', req.ip);
-    const badgeKey = keyFor('badge', badgeNumber);
+    // Sans matricule (code à 6 chiffres), seule l'IP compte : sinon tous les agents partageraient un compteur
+    const badgeKey = badgeNumber ? keyFor('badge', badgeNumber) : ipKey;
 
     await pool.query('DELETE FROM login_rate_limit WHERE window_start < $1', [windowStart]);
     const { rows } = await pool.query(READ_ATTEMPTS, [ipKey, badgeKey, windowStart]);
@@ -48,7 +49,7 @@ export async function limitLoginAttempts(req, res, next) {
       typeof client_key === 'string' ? client_key.trim() : '',
       Number(failed_attempts),
     ]));
-    if ((attempts.get(badgeKey) ?? 0) >= MAX_BADGE_FAILURES
+    if ((badgeNumber && (attempts.get(badgeKey) ?? 0) >= MAX_BADGE_FAILURES)
       || (attempts.get(ipKey) ?? 0) >= MAX_IP_FAILURES) {
       const retryAfter = Math.max(
         1,
