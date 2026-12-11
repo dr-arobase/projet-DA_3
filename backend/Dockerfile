@@ -1,6 +1,6 @@
 # Image de production de l'API CrimeTracker (Express + Socket.IO).
 # Construite par : docker compose up --build   (ou la CI, publiée sur ghcr.io)
-FROM node:22-alpine
+FROM node:25-alpine
 
 WORKDIR /app
 ENV NODE_ENV=production
