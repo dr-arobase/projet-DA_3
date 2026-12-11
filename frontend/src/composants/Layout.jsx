@@ -35,7 +35,6 @@ export default function Layout() {
   }
 
   return (
-    // Les appels (à deux et de groupe) sonnent sur toutes les pages de l'application
     <AppelProvider>
       <AppelGroupeProvider>
         <div className={`app${reduit ? ' menu-reduit' : ''}`}>

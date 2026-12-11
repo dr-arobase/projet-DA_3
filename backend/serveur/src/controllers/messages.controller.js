@@ -7,6 +7,7 @@ import * as groupModel from '../models/group.model.js';
 import {
   ATTACHMENTS_DIR, ATTACHMENT_TYPES, baseType, cleanFileName, isAllowedFile,
 } from '../middleware/attachment.middleware.js';
+import { reserveAttachmentQuota, releaseAttachmentQuota } from '../middleware/attachment-quota.js';
 import { emitToUsers } from '../sockets/index.js';
 import { texte, estVisible } from '../utils/texte.js';
 
@@ -186,6 +187,7 @@ export const sendAttachment = async (req, res) => {
   }
 
   let fichier = null;
+  let quotaReservation = null;
   try {
     let groupe = null;
     if (groupId) {
@@ -199,6 +201,12 @@ export const sendAttachment = async (req, res) => {
       if (!recipient || !recipient.is_active) {
         return res.status(404).json({ message: 'Destinataire introuvable ou désactivé' });
       }
+    }
+
+    // Réserver le quota avant l'écriture empêche les téléversements simultanés de dépasser le plafond.
+    quotaReservation = await reserveAttachmentQuota(req.user.id, req.body.length);
+    if (!quotaReservation) {
+      return res.status(429).json({ message: 'Limite quotidienne de pièces jointes atteinte. Réessayez demain.' });
     }
 
     fichier = `${randomBytes(16).toString('hex')}.${info.ext}`;
@@ -218,6 +226,13 @@ export const sendAttachment = async (req, res) => {
   } catch (error) {
     // Pas de fichier orphelin sur le disque si l'enregistrement en base échoue
     if (fichier) await unlink(path.join(ATTACHMENTS_DIR, fichier)).catch(() => {});
+    if (quotaReservation) {
+      try {
+        await releaseAttachmentQuota(quotaReservation);
+      } catch (quotaError) {
+        console.error('Impossible de libérer le quota après un échec de téléversement:', quotaError);
+      }
+    }
     console.error('Erreur lors de l\'envoi du fichier:', error);
     return res.status(500).json({ message: 'Erreur serveur' });
   }

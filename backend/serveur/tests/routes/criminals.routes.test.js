@@ -54,10 +54,10 @@ describe('authentification requise', () => {
     expect(query).not.toHaveBeenCalled();
   });
 
-  test('403 avec un jeton invalide', async () => {
+  test('401 avec un jeton invalide', async () => {
     const res = await request(app).get('/api/criminals').set('Authorization', 'Bearer faux');
 
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(401);
   });
 });
 

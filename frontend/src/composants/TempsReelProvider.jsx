@@ -7,6 +7,7 @@ import { API_URL } from '../config.js';
 // Une seule connexion Socket.IO tant que l'agent est connecté.
 // Le serveur l'authentifie avec le cookie de session (même origine grâce au proxy Vite).
 export const DELAI_PREMIERE_CONNEXION = 8000;
+const DELAI_REPRISE = 1000;
 
 export default function TempsReelProvider({ children }) {
   const { estConnecte, utilisateur } = useAuth();
@@ -41,12 +42,19 @@ export default function TempsReelProvider({ children }) {
         setReconnexionRecuperee(false);
       }
     });
-    s.on('disconnect', () => setEnLigne(false));
+    let reprise;
+    s.on('disconnect', (raison) => {
+      setEnLigne(false);
+      // Coupé par le serveur (mot de passe changé, session fermée ailleurs) : Socket.IO ne se relie pas seul.
+      // On réessaie une fois, quand le nouveau cookie est posé ; si la session est révoquée, le serveur refuse.
+      if (raison === 'io server disconnect') reprise = window.setTimeout(() => s.connect(), DELAI_REPRISE);
+    });
     s.on('presence:update', setPresence);
     setSocket(s);
 
     return () => {
       window.clearTimeout(attente);
+      window.clearTimeout(reprise);
       s.disconnect();
       setSocket(null);
       setEnLigne(false);

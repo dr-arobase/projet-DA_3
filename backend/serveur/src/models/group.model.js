@@ -23,16 +23,18 @@ const SELECT_GROUP_MESSAGE = `
 `;
 
 // Les groupes de l'agent, avec les membres, les non-lus et la date du dernier message
-export const findForUser = async (userId) => {
+export const findForUser = async (userId, { archived = false } = {}) => {
   const query = `
     SELECT * FROM (
-      SELECT g.id, g.name, g.created_by, g.created_at, g.avatar_url, ${MEMBERS},
+      SELECT g.id, g.name, g.created_by, g.created_at, g.avatar_url, g.archived_at,
+        (SELECT first_name || ' ' || last_name FROM app_user WHERE id = g.archived_by) AS archived_by, ${MEMBERS},
         (SELECT COUNT(*) FROM message m
           WHERE m.group_id = g.id AND m.sender_id <> $1 AND m.created_at > gm.last_read_at
             AND m.deleted_at IS NULL) AS unread,
         (SELECT MAX(m.created_at) FROM message m WHERE m.group_id = g.id) AS last_message_at
       FROM message_group g
       JOIN message_group_member gm ON gm.group_id = g.id AND gm.user_id = $1
+      WHERE g.archived_at IS ${archived ? 'NOT ' : ''}NULL
     ) groupes
     ORDER BY COALESCE(last_message_at, created_at) DESC
   `;
@@ -40,9 +42,27 @@ export const findForUser = async (userId) => {
   return result.rows;
 };
 
-export const findById = async (groupId, db = pool) => {
+export const findById = async (groupId, db = pool, { includeArchived = false } = {}) => {
   const result = await db.query(
-    `SELECT g.id, g.name, g.created_by, g.created_at, g.avatar_url, ${MEMBERS} FROM message_group g WHERE g.id = $1`,
+    `SELECT g.id, g.name, g.created_by, g.created_at, g.avatar_url, g.archived_at,
+     (SELECT first_name || ' ' || last_name FROM app_user WHERE id = g.archived_by) AS archived_by, ${MEMBERS}
+     FROM message_group g WHERE g.id = $1${includeArchived ? '' : ' AND g.archived_at IS NULL'}`,
+    [groupId]
+  );
+  return result.rows[0] || null;
+};
+
+export const archive = async (groupId, archivedBy) => {
+  const result = await pool.query(
+    'UPDATE message_group SET archived_at = now(), archived_by = $2 WHERE id = $1 AND archived_at IS NULL RETURNING id',
+    [groupId, archivedBy]
+  );
+  return result.rows[0] || null;
+};
+
+export const restore = async (groupId) => {
+  const result = await pool.query(
+    'UPDATE message_group SET archived_at = NULL, archived_by = NULL WHERE id = $1 AND archived_at IS NOT NULL RETURNING id',
     [groupId]
   );
   return result.rows[0] || null;

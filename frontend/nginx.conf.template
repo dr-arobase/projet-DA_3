@@ -55,8 +55,7 @@ server {
 
     # Fichiers compilés par Vite : leur nom contient un hash, on peut les garder longtemps
     location /assets/ {
-        expires 1y;
-        add_header Cache-Control "public, immutable";
+        add_header Cache-Control "public, max-age=31536000, immutable";
         add_header Strict-Transport-Security "max-age=31536000" always;
         add_header X-Content-Type-Options "nosniff" always;
         add_header X-Frame-Options "DENY" always;
@@ -66,7 +65,10 @@ server {
     }
 
     # Application React : toute autre URL (ex. /connexion) renvoie index.html
+    # expires -1 envoie « Cache-Control: no-cache » : une mise en ligne se voit dès la visite suivante.
+    # (pas add_header ici : il remplacerait les en-têtes de sécurité du serveur)
     location / {
+        expires -1;
         try_files $uri $uri/ /index.html;
     }
 }

@@ -2,12 +2,19 @@
   "name": "projet-da-3-root",
   "version": "1.0.0",
   "private": true,
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "dev": "node scripts/demarrer.mjs",
     "dev:backend": "npm run dev --prefix backend",
     "dev:frontend": "npm run dev --prefix frontend",
     "start": "npm run start --prefix backend",
+    "test:e2e": "playwright test",
     "verifier": "node scripts/verifier-avant-push.mjs",
     "prepare": "git config core.hooksPath .githooks || exit 0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.0"
   }
 }

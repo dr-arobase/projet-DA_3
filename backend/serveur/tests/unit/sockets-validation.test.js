@@ -120,8 +120,12 @@ describe('appels à deux', () => {
   });
 
   test('call:refuse : une raison qui n\'est pas connue devient « refuse »', async () => {
-    await emettre('call:refuse', { callId: CALL, to: 2, reason: { piege: true } });
-    expect(envoyerA).toHaveBeenCalledWith(2, 'call:refuse', { callId: CALL, from: 3, reason: 'refuse' });
+    await emettre('call:invite', { callId: CALL, to: 2 });
+    const appele = socketDe({ id: 2, badge_number: 'PL-002' });
+    registerCallHandlers(appele, { estConnecte: (id) => connectes.has(id), envoyerA, laisserAppelManque });
+    envoyerA.mockClear();
+    await appele.handlers['call:refuse']({ callId: CALL, reason: { piege: true } });
+    expect(envoyerA).toHaveBeenCalledWith(3, 'call:refuse', { callId: CALL, from: 2, reason: 'refuse' });
   });
 
   test('call:signal : données, destinataire ou signal mal formés ne sont pas relayés', async () => {
@@ -135,6 +139,17 @@ describe('appels à deux', () => {
 });
 
 describe('appels de groupe', () => {
+  test('refuse un agent qui n’est pas membre du groupe', async () => {
+    for (const evenement of ['group-call:join', 'group-call:status']) {
+      estMembre.mockResolvedValueOnce(false);
+      expect(await emettre(evenement, { groupId: GROUPE }))
+        .toEqual({ error: expect.stringContaining('membre') });
+    }
+
+    expect(estMembre).toHaveBeenCalledWith(GROUPE, 3);
+    expect(envoyerA).not.toHaveBeenCalled();
+  });
+
   test.each(['group-call:join', 'group-call:status'])('%s : données ou groupe mal formés refusés, sans lire la base', async (evenement) => {
     for (const payload of PAS_UN_OBJET) {
       expect(await emettre(evenement, payload)).toEqual({ error: 'Groupe invalide' });

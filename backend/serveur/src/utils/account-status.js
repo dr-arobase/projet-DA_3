@@ -5,7 +5,7 @@ const USE_POSTGRES = !process.env.DATABASE_URL?.startsWith('sqlite:');
 
 export async function getAccountAuthInfo(id) {
   const result = await pool.query(
-    'SELECT id, badge_number, role, grade, is_active, mdp_temporaire FROM app_user WHERE id = $1',
+    'SELECT id, badge_number, role, grade, is_active, mdp_temporaire, session_version FROM app_user WHERE id = $1',
     [id]
   );
   const account = result.rows[0];

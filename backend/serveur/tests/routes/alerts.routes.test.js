@@ -219,7 +219,6 @@ describe('POST /api/alerts : diffusion', () => {
     spy.mockRestore();
   });
 });
-
 // #84 : des filtres mal formés donnaient une panne serveur (500) au lieu d'un 400
 describe('GET /api/alerts : filtres (#84)', () => {
   const get = (url) => {

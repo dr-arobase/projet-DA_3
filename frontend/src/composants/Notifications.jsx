@@ -57,7 +57,6 @@ export default function Notifications() {
     setListe((enCours) => enCours.map((n) => (n.id === a.id ? a : n)));
   }, []));
   useEvenement('alert:archived', useCallback((a) => fermer(a.id), [fermer]));
-
   // Les communiqués se ferment seuls
   useEffect(() => {
     const minuteries = liste

@@ -11,6 +11,7 @@ import jwt from 'jsonwebtoken';
 process.env.JWT_SECRET = 'test-secret';
 
 const query = jest.fn();
+let currentSessionVersion = 0;
 jest.unstable_mockModule('../../src/config/db.js', () => ({
   pool: { query },
   initializeDatabase: jest.fn(),
@@ -19,12 +20,16 @@ jest.unstable_mockModule('../../src/config/db.js', () => ({
 }));
 
 jest.unstable_mockModule('../../src/middleware/login-rate-limit.middleware.js', () => ({
-  limitLoginAttempts: (req, res, next) => next(),
+  limitLoginAttempts: (req, res, next) => {
+    req.recordLoginFailure = async () => {};
+    next();
+  },
 }));
 
 jest.unstable_mockModule('../../src/utils/account-status.js', () => ({
   getAccountAuthInfo: jest.fn(async (id) => ({
     id, badge_number: 'PL-003', role: 'policier', grade: 'sergent_autres_fonctions', is_active: true,
+    session_version: currentSessionVersion,
   })),
   publishAccountDeactivated: jest.fn(),
   listenForAccountDeactivations: jest.fn(),
@@ -43,6 +48,11 @@ beforeAll(async () => {
 
 beforeEach(() => {
   query.mockReset();
+  currentSessionVersion = 0;
+  query.mockImplementation(async (sql) => {
+    if (sql.includes('session_version = session_version + 1')) currentSessionVersion += 1;
+    return { rows: [] };
+  });
 });
 
 const agent = (extra = {}) => ({
@@ -78,10 +88,11 @@ describe('POST /api/auth/login', () => {
     const res = await seConnecter();
 
     expect(res.status).toBe(200);
+    expect(res.body).not.toHaveProperty('token');
     const cookie = cookieDe(res);
     expect(cookie).toMatch(/HttpOnly/i);
     expect(cookie).toMatch(/SameSite=Lax/i);
-    expect(cookie).toContain(`${COOKIE_NAME}=${res.body.token}`);
+    expect(cookie).toMatch(new RegExp(`^${COOKIE_NAME}=[^;]+;`));
 
     const csrfCookie = csrfCookieDe(res);
     const csrfToken = csrfCookie.split(';')[0].slice(CSRF_COOKIE_NAME.length + 1);
@@ -152,16 +163,38 @@ describe('routes protégées avec le cookie seul', () => {
     expect(res.status).toBe(200);
   });
 
-  test('un cookie falsifié est refusé (403)', async () => {
+  test('un cookie falsifié est refusé (401)', async () => {
     const forged = jwt.sign({ id: 1, role: 'direction' }, 'autre-cle');
 
     const res = await request(app).get('/api/audit-logs').set('Cookie', `${COOKIE_NAME}=${forged}`);
 
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(401);
+  });
+
+  test('un cookie mal formé est refusé (401)', async () => {
+    const res = await request(app).get('/api/auth/me')
+      .set('Cookie', `${COOKIE_NAME}=%E0%A4%A`);
+
+    expect(res.status).toBe(401);
   });
 });
 
 describe('POST /api/auth/logout', () => {
+  test('un cookie copié avant la déconnexion reçoit 401 après', async () => {
+    const token = jwt.sign({ id: 3, session_version: 0 }, 'test-secret');
+    const csrfToken = createCsrfToken();
+    const cookie = `${COOKIE_NAME}=${token}; ${CSRF_COOKIE_NAME}=${csrfToken}`;
+
+    const logout = await request(app)
+      .post('/api/auth/logout')
+      .set('Cookie', cookie)
+      .set('X-CSRF-Token', csrfToken);
+    const oldSession = await request(app).get('/api/auth/me').set('Cookie', cookie);
+
+    expect(logout.status).toBe(200);
+    expect(oldSession.status).toBe(401);
+  });
+
   test('efface le cookie de session', async () => {
     const token = jwt.sign({ id: 3, role: 'policier' }, 'test-secret');
     const csrfToken = createCsrfToken();
@@ -197,5 +230,24 @@ describe('POST /api/auth/logout', () => {
       .set('Cookie', `${COOKIE_NAME}=${token}`);
 
     expect(res.status).toBe(200);
+  });
+});
+
+describe('POST /api/auth/change-password', () => {
+  test('un cookie copié avant le changement de mot de passe reçoit 401 après', async () => {
+    const token = jwt.sign({ id: 3, session_version: 0 }, 'test-secret');
+    const csrfToken = createCsrfToken();
+    const cookie = `${COOKIE_NAME}=${token}; ${CSRF_COOKIE_NAME}=${csrfToken}`;
+    query.mockResolvedValueOnce({ rows: [{ password_hash: passwordHash }] });
+
+    const changed = await request(app)
+      .post('/api/auth/change-password')
+      .set('Cookie', cookie)
+      .set('X-CSRF-Token', csrfToken)
+      .send({ old_password: 'secret123', new_password: 'nouveau123' });
+    const oldSession = await request(app).get('/api/auth/me').set('Cookie', cookie);
+
+    expect(changed.status).toBe(200);
+    expect(oldSession.status).toBe(401);
   });
 });

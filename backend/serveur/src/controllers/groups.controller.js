@@ -50,9 +50,57 @@ async function groupeDuMembre(req, res) {
 // GET /api/messages/groups
 export const getGroups = async (req, res) => {
   try {
-    return res.json(await groupModel.findForUser(req.user.id));
+    const archived = req.query.archived === 'true';
+    if (req.query.archived !== undefined && req.query.archived !== 'true' && req.query.archived !== 'false') {
+      return res.status(400).json({ message: 'Filtre archived invalide : true ou false' });
+    }
+    return res.json(await groupModel.findForUser(req.user.id, { archived }));
   } catch (error) {
     console.error('Erreur lors de la récupération des groupes:', error);
+    return res.status(500).json({ message: 'Erreur serveur' });
+  }
+};
+
+async function groupeArchiveDuCreateur(req, res, inclureArchive = false) {
+  const groupId = lireId(req.params.groupId);
+  if (!groupId) {
+    res.status(400).json({ message: 'Identifiant de groupe invalide' });
+    return null;
+  }
+  const groupe = await groupModel.findById(groupId, undefined, { includeArchived: inclureArchive });
+  if (!groupe) {
+    res.status(404).json({ message: 'Groupe introuvable' });
+    return null;
+  }
+  if (groupe.created_by !== req.user.id) {
+    res.status(403).json({ message: 'Seul le créateur du groupe peut gérer ses archives' });
+    return null;
+  }
+  return groupe;
+}
+
+export const archiveGroup = async (req, res) => {
+  try {
+    const groupe = await groupeArchiveDuCreateur(req, res);
+    if (!groupe) return undefined;
+    const archive = await groupModel.archive(groupe.id, req.user.id);
+    if (!archive) return res.status(409).json({ message: 'Ce groupe est déjà archivé' });
+    return res.json({ message: 'Groupe archivé', id: groupe.id });
+  } catch (error) {
+    console.error('Erreur lors de l’archivage du groupe:', error);
+    return res.status(500).json({ message: 'Erreur serveur' });
+  }
+};
+
+export const restoreGroup = async (req, res) => {
+  try {
+    const groupe = await groupeArchiveDuCreateur(req, res, true);
+    if (!groupe) return undefined;
+    const restore = await groupModel.restore(groupe.id);
+    if (!restore) return res.status(409).json({ message: 'Ce groupe n’est pas archivé' });
+    return res.json({ message: 'Groupe restauré', id: groupe.id });
+  } catch (error) {
+    console.error('Erreur lors de la restauration du groupe:', error);
     return res.status(500).json({ message: 'Erreur serveur' });
   }
 };

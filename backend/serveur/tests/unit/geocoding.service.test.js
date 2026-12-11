@@ -50,7 +50,6 @@ describe('services/geocoding', () => {
     fetchSimule.mockRejectedValue(new Error('réseau coupé'));
     expect(await geocodeOrNull('Panne deux')).toBeNull();
   });
-
   // #91 : avant, la file n'avait pas de fin : 300 adresses d'un agent bloquaient tout le monde 5 minutes
   test('file plafonnée : un agent ne peut pas avoir plus de 2 adresses en attente', async () => {
     let liberer;

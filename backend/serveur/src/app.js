@@ -1,4 +1,5 @@
 import express from 'express';
+import 'dotenv/config';
 import helmet from 'helmet';
 import swaggerUi from 'swagger-ui-express';
 import fs from 'node:fs';
@@ -36,6 +37,9 @@ app.set('trust proxy', 1);
 app.use(helmet({
   contentSecurityPolicy: false,
   hsts: false,
+  // nginx est l'unique propriétaire de ces en-têtes; évite les doublons en amont.
+  frameguard: false,
+  noSniff: false,
 }));
 
 // Middlewares de parsing
@@ -44,8 +48,8 @@ app.use(express.json({ limit: '1mb' }));
 app.use(verifyCsrf);
 
 // Serveur Swagger UI. En production, API_DOCS=false le retire (#194) : la liste des routes
-// n'a pas à être publique. En local et dans les tests, il reste ouvert pour le développement.
-const docsActives = process.env.API_DOCS !== 'false';
+// n'a pas à être publique. Le garde NODE_ENV évite aussi une réactivation accidentelle en prod.
+const docsActives = process.env.NODE_ENV !== 'production' && process.env.API_DOCS !== 'false';
 if (docsActives) {
   app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
 }

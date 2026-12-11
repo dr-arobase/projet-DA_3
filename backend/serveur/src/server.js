@@ -26,7 +26,7 @@ async function startServer() {
         console.log(`Documentation Swagger disponible sur http://localhost:${PORT}/api-docs`);
       }
     });
-    
+
     // Socket.IO partage le même serveur HTTP que l'API (suivi en temps réel)
     registerSockets(server);
 

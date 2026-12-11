@@ -20,7 +20,7 @@ Puis ouvrir **http://localhost:8080**.
 
 - Au premier démarrage, l'API crée les tables et insère les données de démonstration (`backend/serveur/database/schema.sql` et `seed.sql`).
 - Les données vivent dans un volume Docker : elles **survivent** à `docker compose down` et à un redémarrage. Pour repartir de zéro : `docker compose down -v`.
-- La documentation de l'API (Swagger) est sur http://localhost:8080/api-docs.
+- La documentation de l'API (Swagger) est fermée avec Docker, comme en production. Elle est ouverte en développement (`npm run dev`) : http://localhost:3000/api-docs.
 - Avant le premier démarrage, copier `.env.example` en `.env` à la racine et définir `JWT_SECRET` avec une valeur aléatoire (32 octets ou plus sont recommandés). Par exemple, générer une valeur avec `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"` puis la copier dans `.env`. Sans ce secret, Docker et l'API refusent de démarrer. Pour `npm run dev`, définir aussi `JWT_SECRET` dans `backend/.env`.
 - Les valeurs par défaut suffisent en local. Pour les changer, copier `.env.example` en `.env` à la racine.
 - `JWT_SECRET` doit être défini dans le fichier `.env` à la racine. Il signe les jetons de session ; utiliser une chaîne aléatoire longue et unique en environnement de développement et de production. La valeur par défaut de `compose.yml` n'est qu'un exemple local et ne doit pas être utilisée en production.
@@ -56,7 +56,7 @@ docker compose exec api node scripts/compte-equipe.js     # avec Docker
 cd backend && node scripts/compte-equipe.js               # sans Docker (npm run dev)
 ```
 
-> Ces comptes ne sont créés que dans une base **vide**. Si votre base a été créée avant l'ajout de ces mots de passe, réinitialisez-la (`docker compose down -v`) ou, dans `backend/`, lancez `node scripts/set-passwords.js Alpha2026!` (change le mot de passe de **tous** les comptes).
+> Ces comptes ne sont créés que dans une base **vide**. Si votre base a été créée avant l'ajout de ces mots de passe, réinitialisez-la (`docker compose down -v`) ou, dans `backend/`, lancez `node scripts/set-passwords.js Alpha2026! --oui` (change le mot de passe de **tous** les comptes).
 
 **Double authentification** (facultative, tous les comptes) : dans « Mon profil », « Activer la double authentification », puis scanner le code QR avec Google Authenticator ou Microsoft Authenticator. À la connexion suivante, le code à 6 chiffres est demandé après le mot de passe (ou après GitHub). Les comptes de démonstration ne l'ont pas : ils se connectent avec le mot de passe seul. Voir la décision 19 de `docs/03-conception.md`.
 
@@ -80,6 +80,16 @@ npm run dev
 Pour lancer une seule partie : `npm run dev:backend` ou `npm run dev:frontend`.
 
 En développement, la connexion GitHub lit `backend/.env`. L'application est alors sur le port 5173 : ajouter `http://localhost:5173/api/auth/github/callback` aux adresses de retour de l'OAuth App, et mettre `GITHUB_CALLBACK_URL` à cette adresse. `SOCKET_ALLOWED_ORIGINS` accepte par défaut `http://localhost:5173` et `http://localhost:8080`; cette liste exacte est aussi utilisée pour refuser les requêtes HTTP mutantes venant d'une autre origine. Pour un autre hôte, configurer ses origines exactes dans l'environnement du backend.
+
+## Securite
+
+- La session est stockee dans le cookie `crimetracker_session` (`httpOnly`, `SameSite=Lax`, `Secure` en production). Le jeton n'est pas renvoye dans le JSON de connexion.
+- Les requetes mutantes authentifiees par cookie doivent presenter une origine autorisee et le jeton CSRF dans `X-CSRF-Token`. Le frontend automatise cet en-tete dans [`frontend/src/api.js`](frontend/src/api.js).
+- Le JWT expire apres 8 heures. `session_version` revoque les sessions lors d'une deconnexion, d'un changement de mot de passe ou d'une desactivation; le role et l'etat actif sont relus en base a chaque requete protegee.
+- Les echecs de connexion sont limites par matricule et adresse IP. Une reponse `429` inclut `Retry-After`; les connexions reussies ne consomment pas le quota.
+- Les permissions sont verifiees cote serveur pour l'API REST et Socket.IO. L'interface peut masquer un bouton, mais ne constitue jamais une autorisation. Voir [`docs/03-conception.md`](docs/03-conception.md) et [`docs/explication-auth-permissions.md`](docs/explication-auth-permissions.md).
+- La procédure de rotation de `JWT_SECRET` est décrite dans [`docs/rotation-jwt-secret.md`](docs/rotation-jwt-secret.md); elle invalide volontairement les anciennes sessions sans modifier `TOTP_KEY`.
+- Les mots de passe ont une longueur de 8 a 72 octets et ne peuvent pas etre le matricule. Les uploads verifient le type, la taille et le chemin avant d'etre servis.
 
 ## Tests
 

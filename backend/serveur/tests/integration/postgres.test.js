@@ -29,10 +29,11 @@ const BADGE_2 = 'TEST-JEST-2'; // second agent, pour les groupes de la messageri
 const PASSWORD = 'MotDePasseTest!';
 let userId;
 let userId2;
+let sessionVersion = 0;
 
 // Jetons signés pour l'utilisateur de test, avec le rôle voulu (RBAC)
 const bearer = (role = 'policier') =>
-  `Bearer ${signToken({ id: userId, badge_number: BADGE, role, grade: 'sergent_autres_fonctions' })}`;
+  `Bearer ${signToken({ id: userId, badge_number: BADGE, role, grade: 'sergent_autres_fonctions', session_version: sessionVersion })}`;
 
 async function cleanUp() {
   const byTestUser = '(SELECT id FROM app_user WHERE badge_number = $1)';
@@ -97,6 +98,7 @@ describeDb('Intégration PostgreSQL', () => {
           'alert',
           'audit_log',
           'login_rate_limit',
+          'attachment_upload_quota',
         ])
       );
     });
@@ -116,7 +118,9 @@ describeDb('Intégration PostgreSQL', () => {
 
       expect(res.status).toBe(200);
       expect(res.body.user).toMatchObject({ id: userId, badge_number: BADGE, role: 'policier' });
-      token = res.body.token;
+      const sessionCookie = res.headers['set-cookie']
+        .find((cookie) => cookie.startsWith('crimetracker_session='));
+      token = sessionCookie.split(';')[0].slice('crimetracker_session='.length);
     });
 
     test('login refusé avec un mauvais mot de passe', async () => {
@@ -133,6 +137,15 @@ describeDb('Intégration PostgreSQL', () => {
         .set('Authorization', `Bearer ${token}`);
 
       expect(res.status).toBe(200);
+      sessionVersion += 1;
+    });
+
+    test('un jeton copié avant la déconnexion reçoit 401', async () => {
+      const res = await request(app)
+        .get('/api/auth/me')
+        .set('Cookie', `crimetracker_session=${token}`);
+
+      expect(res.status).toBe(401);
     });
 
     test('un ancien jeton est refusé immédiatement après la désactivation du compte', async () => {
@@ -162,7 +175,7 @@ describeDb('Intégration PostgreSQL', () => {
           if (id === Number(userId)) disconnectUser(id);
         });
         socket = ioClient(`http://localhost:${httpServer.address().port}`, {
-          auth: { token: signToken({ id: userId, role: 'policier' }) },
+          auth: { token: signToken({ id: userId, role: 'policier', session_version: sessionVersion }) },
           reconnection: false,
         });
         await new Promise((resolve, reject) => {
@@ -197,6 +210,7 @@ describeDb('Intégration PostgreSQL', () => {
   describe('API /api/criminals (verrouillage optimiste, rôles, temps réel)', () => {
     let criminalId;
     let version;
+    let statistiquesAvantArchivage;
 
     test('POST crée un dossier au nom de l\'agent connecté', async () => {
       const res = await request(app)
@@ -319,6 +333,9 @@ describeDb('Intégration PostgreSQL', () => {
 
       expect(res.status).toBe(201);
       expect(res.body.alert).toMatchObject({ severity: 'urgent', issued_by: 'Test Jest' });
+      const stats = await request(app).get('/api/stats?periode=7').set('Authorization', bearer('superviseur'));
+      expect(stats.status).toBe(200);
+      statistiquesAvantArchivage = stats.body;
     });
 
     test('DELETE par un superviseur retire le dossier', async () => {
@@ -348,6 +365,16 @@ describeDb('Intégration PostgreSQL', () => {
         .set('Authorization', bearer('superviseur'))
         .send({ criminal_id: criminalId, location: 'Métro Mont-Royal' });
       expect(signalement.status).toBe(404);
+
+      const recents = await request(app).get('/api/sightings/recent?limit=500').set('Authorization', bearer('superviseur'));
+      expect(recents.body.every((s) => s.criminal_id !== criminalId)).toBe(true);
+      const alertes = await request(app).get('/api/alerts?limit=100').set('Authorization', bearer('superviseur'));
+      expect(alertes.body.data.some((a) => a.criminal_id === criminalId)).toBe(false);
+      const stats = await request(app).get('/api/stats?periode=7').set('Authorization', bearer('superviseur'));
+      expect(stats.status).toBe(200);
+      const somme = (points, cle) => points.reduce((total, point) => total + point[cle], 0);
+      expect(somme(stats.body.evolution.points, 'alertes')).toBe(somme(statistiquesAvantArchivage.evolution.points, 'alertes') - 1);
+      expect(somme(stats.body.evolution.points, 'signalements')).toBe(somme(statistiquesAvantArchivage.evolution.points, 'signalements') - 1);
     });
 
     test('réactiver remet le dossier dans le registre, tel qu\'il était', async () => {
@@ -359,6 +386,16 @@ describeDb('Intégration PostgreSQL', () => {
 
       const fiche = await request(app).get(`/api/criminals/${criminalId}`).set('Authorization', bearer('superviseur'));
       expect(fiche.status).toBe(200);
+
+      const recents = await request(app).get('/api/sightings/recent?limit=500').set('Authorization', bearer('superviseur'));
+      expect(recents.body.some((s) => s.criminal_id === criminalId)).toBe(true);
+      const alertes = await request(app).get('/api/alerts?limit=100').set('Authorization', bearer('superviseur'));
+      expect(alertes.body.data.some((a) => a.criminal_id === criminalId)).toBe(true);
+      const stats = await request(app).get('/api/stats?periode=7').set('Authorization', bearer('superviseur'));
+      expect(stats.status).toBe(200);
+      const somme = (points, cle) => points.reduce((total, point) => total + point[cle], 0);
+      expect(somme(stats.body.evolution.points, 'alertes')).toBe(somme(statistiquesAvantArchivage.evolution.points, 'alertes'));
+      expect(somme(stats.body.evolution.points, 'signalements')).toBe(somme(statistiquesAvantArchivage.evolution.points, 'signalements'));
 
       // On le retire de nouveau, pour que la suite du fichier le trouve comme avant (archivé)
       await request(app).delete(`/api/criminals/${criminalId}`).set('Authorization', bearer('superviseur'));
@@ -392,7 +429,7 @@ describeDb('Intégration PostgreSQL', () => {
   });
 
   describe('API /api/messages/groups (groupes de la messagerie)', () => {
-    const agent2 = () => `Bearer ${signToken({ id: userId2, badge_number: BADGE_2, role: 'policier' })}`;
+    const agent2 = () => `Bearer ${signToken({ id: userId2, badge_number: BADGE_2, role: 'policier', session_version: 0 })}`;
     let groupId;
 
     test('création : le créateur et le membre choisi sont dans le groupe', async () => {

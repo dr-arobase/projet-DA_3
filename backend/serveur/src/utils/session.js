@@ -28,7 +28,15 @@ export function readCookie(cookieHeader, name = COOKIE_NAME) {
   if (!cookieHeader) return null;
   for (const part of cookieHeader.split(';')) {
     const [key, ...value] = part.trim().split('=');
-    if (key === name) return decodeURIComponent(value.join('='));
+    if (key === name) {
+      try {
+        return decodeURIComponent(value.join('='));
+      } catch (error) {
+        // Un cookie invalide équivaut à une session absente, pas à une erreur serveur.
+        if (error instanceof URIError) return null;
+        throw error;
+      }
+    }
   }
   return null;
 }

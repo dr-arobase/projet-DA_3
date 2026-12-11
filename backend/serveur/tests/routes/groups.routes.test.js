@@ -52,6 +52,8 @@ const groupe = (extra = {}) => ({
 function base({ g = groupe(), actifs = null } = {}) {
   query.mockImplementation(async (sql, params) => {
     if (sql.includes('FROM message_group g WHERE g.id')) return { rows: g ? [g] : [] };
+    if (sql.includes('UPDATE message_group SET archived_at = now()')) return { rows: [{ id: 7 }] };
+    if (sql.includes('UPDATE message_group SET archived_at = NULL')) return { rows: [{ id: 7 }] };
     if (sql.includes('FROM app_user WHERE id = ANY')) {
       return { rows: (actifs ?? params[0]).map((id) => ({ id })) };
     }
@@ -91,6 +93,44 @@ describe('GET /api/messages/groups', () => {
     expect(res.status).toBe(200);
     expect(res.body).toHaveLength(1);
     expect(requetes('JOIN message_group_member gm')[0][1]).toEqual([MOI]);
+  });
+
+  test('le filtre archived=true liste uniquement les groupes archivés', async () => {
+    base({ g: groupe({ archived_at: '2026-12-01T12:00:00Z' }) });
+    const res = await request(app).get('/api/messages/groups?archived=true').set('Authorization', session(MOI));
+
+    expect(res.status).toBe(200);
+    expect(requetes('JOIN message_group_member gm')[0][0]).toContain('g.archived_at IS NOT NULL');
+  });
+
+  test('400 pour un filtre archived invalide', async () => {
+    const res = await request(app).get('/api/messages/groups?archived=oui').set('Authorization', session(MOI));
+    expect(res.status).toBe(400);
+  });
+});
+
+describe('POST /api/messages/groups/:groupId/archive et restore', () => {
+  test('le créateur archive un groupe', async () => {
+    base();
+    const res = await request(app).post('/api/messages/groups/7/archive').set('Authorization', session(2));
+
+    expect(res.status).toBe(200);
+    expect(requetes('UPDATE message_group SET archived_at = now()')[0][1]).toEqual([7, 2]);
+  });
+
+  test('un membre qui n’est pas créateur ne peut pas archiver', async () => {
+    base();
+    const res = await request(app).post('/api/messages/groups/7/archive').set('Authorization', session(MOI));
+    expect(res.status).toBe(403);
+    expect(requetes('UPDATE message_group SET archived_at = now()')).toHaveLength(0);
+  });
+
+  test('le créateur restaure un groupe archivé', async () => {
+    base({ g: groupe({ archived_at: '2026-12-01T12:00:00Z' }) });
+    const res = await request(app).post('/api/messages/groups/7/restore').set('Authorization', session(2));
+
+    expect(res.status).toBe(200);
+    expect(requetes('UPDATE message_group SET archived_at = NULL')[0][1]).toEqual([7]);
   });
 });
 

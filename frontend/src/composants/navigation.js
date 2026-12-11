@@ -1,6 +1,6 @@
 import {
   IconeMaison, IconeRecherche, IconeRepere, IconeSirene, IconeMegaphone,
-  IconeMessage, IconeGroupe, IconeStats, IconeAjoutPersonne,
+  IconeMessage, IconeGroupe, IconeStats, IconeAjoutPersonne, IconeArchive,
 } from './Icones.jsx';
 
 // Liens de l'application, regroupés par usage (direction E) : sur le terrain, pour communiquer, pour gérer.
@@ -33,6 +33,7 @@ export const SECTIONS = [
     repliable: true,
     liens: [
       { vers: '/statistiques', libelle: 'Statistiques', Icone: IconeStats },
+      { vers: '/archives', libelle: 'Archives', Icone: IconeArchive, role: 'superviseur' },
       { vers: '/utilisateurs', libelle: 'Utilisateurs', Icone: IconeAjoutPersonne, role: 'superviseur' },
     ],
   },

@@ -53,7 +53,7 @@ describe('verifyToken', () => {
   test('403 si le jeton est invalide', async () => {
     const { res, next } = await run('Bearer invalide');
 
-    expect(res.status).toHaveBeenCalledWith(403);
+    expect(res.status).toHaveBeenCalledWith(401);
     expect(next).not.toHaveBeenCalled();
   });
 
@@ -61,7 +61,7 @@ describe('verifyToken', () => {
     const token = jwt.sign({ id: 1 }, 'autre-secret');
     const { res, next } = await run(`Bearer ${token}`);
 
-    expect(res.status).toHaveBeenCalledWith(403);
+    expect(res.status).toHaveBeenCalledWith(401);
     expect(next).not.toHaveBeenCalled();
   });
 
@@ -69,7 +69,7 @@ describe('verifyToken', () => {
     const token = jwt.sign({ id: 1 }, 'test-secret', { expiresIn: -10 });
     const { res, next } = await run(`Bearer ${token}`);
 
-    expect(res.status).toHaveBeenCalledWith(403);
+    expect(res.status).toHaveBeenCalledWith(401);
     expect(next).not.toHaveBeenCalled();
   });
 
@@ -81,7 +81,7 @@ describe('verifyToken', () => {
     expect(res.status).not.toHaveBeenCalled();
     expect(req.user).toMatchObject({ id: 3, role: 'policier' });
     expect(query).toHaveBeenCalledWith(
-      'SELECT id, badge_number, role, grade, is_active, mdp_temporaire FROM app_user WHERE id = $1',
+      'SELECT id, badge_number, role, grade, is_active, mdp_temporaire, session_version FROM app_user WHERE id = $1',
       [3]
     );
   });

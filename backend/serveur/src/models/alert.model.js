@@ -41,7 +41,12 @@ export const findById = async (id) => {
 // Filtres communs à la liste et au compte. Par défaut, seules les diffusions en cours;
 // archived = true : seulement les diffusions retirées (pour les Archives, #220).
 function where({ severity, since, archived = false }, prefix) {
-  const filters = [`${prefix}archived_at IS ${archived ? 'NOT ' : ''}NULL`];
+  // Une diffusion liée à un dossier archivé est masquée avec ce dossier;
+  // les diffusions sans dossier restent toujours visibles.
+  const filters = [
+    `${prefix}archived_at IS ${archived ? 'NOT ' : ''}NULL`,
+    `(${prefix}criminal_id IS NULL OR c.archived_at IS NULL)`,
+  ];
   const values = [];
   if (severity) {
     values.push(severity);
@@ -65,8 +70,8 @@ export const findAll = async ({ limit = 20, offset = 0, severity, since, archive
 };
 
 export const countAll = async ({ severity, since, archived = false } = {}) => {
-  const { clause, values } = where({ severity, since, archived }, '');
-  const result = await pool.query(`SELECT COUNT(*) FROM alert${clause}`, values);
+  const { clause, values } = where({ severity, since, archived }, 'a.');
+  const result = await pool.query(`SELECT COUNT(*) FROM alert a LEFT JOIN criminal c ON a.criminal_id = c.id${clause}`, values);
   return Number(result.rows[0].count);
 };
 

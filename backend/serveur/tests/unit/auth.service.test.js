@@ -24,10 +24,11 @@ const fakeUser = () => ({
   password_hash: passwordHash,
   role: 'superviseur',
   grade: 'lieutenant',
+  session_version: 2,
 });
 
 beforeAll(async () => {
-  passwordHash = await bcrypt.hash('bonMotDePasse', 4);
+  passwordHash = await bcrypt.hash('bonMotDePasse', 10);
 });
 
 beforeEach(() => {
@@ -48,8 +49,15 @@ describe('loginUser', () => {
 
   test('lève INVALID_CREDENTIALS si le matricule est inconnu', async () => {
     query.mockResolvedValue({ rows: [] });
+    const compareSpy = jest.spyOn(bcrypt, 'compare');
 
-    await expect(loginUser('XX-999', 'peu importe')).rejects.toThrow('INVALID_CREDENTIALS');
+    try {
+      await expect(loginUser('XX-999', 'peu importe')).rejects.toThrow('INVALID_CREDENTIALS');
+      expect(compareSpy).toHaveBeenCalledTimes(1);
+      expect(compareSpy.mock.calls[0][1]).toMatch(/^\$2[aby]\$10\$/);
+    } finally {
+      compareSpy.mockRestore();
+    }
   });
 
   test('lève INVALID_CREDENTIALS si le mot de passe est incorrect', async () => {
@@ -70,6 +78,7 @@ describe('loginUser', () => {
       badge_number: 'SM-002',
       role: 'superviseur',
       grade: 'lieutenant',
+      session_version: 2,
     });
     // Le jeton expire après 8 heures
     expect(payload.exp - payload.iat).toBe(8 * 60 * 60);
@@ -103,9 +112,13 @@ describe('loginUser', () => {
 });
 
 describe('logoutUser', () => {
-  test('retourne un message de déconnexion', async () => {
-    const result = await logoutUser();
+  test('révoque les sessions de l’agent et retourne un message de déconnexion', async () => {
+    const result = await logoutUser(7);
 
-    expect(result.message).toMatch(/Déconnexion réussie/);
+    expect(query).toHaveBeenCalledWith(
+      'UPDATE app_user SET session_version = session_version + 1 WHERE id = $1',
+      [7]
+    );
+    expect(result.message).toBe('Déconnexion réussie.');
   });
 });

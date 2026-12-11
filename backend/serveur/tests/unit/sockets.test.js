@@ -10,6 +10,7 @@ process.env.JWT_SECRET = 'test-secret';
 process.env.SOCKET_ALLOWED_ORIGINS = 'http://localhost:5173,http://localhost:8080';
 
 const inactiveUsers = new Set();
+const sessionVersions = new Map();
 const query = jest.fn(async (_sql, [id]) => ({
   rows: [{
     id: Number(id),
@@ -17,6 +18,7 @@ const query = jest.fn(async (_sql, [id]) => ({
     role: 'policier',
     grade: 'sergent',
     is_active: !inactiveUsers.has(Number(id)),
+    session_version: sessionVersions.get(Number(id)) ?? 0,
   }],
 }));
 jest.unstable_mockModule('../../src/config/db.js', () => ({
@@ -24,7 +26,7 @@ jest.unstable_mockModule('../../src/config/db.js', () => ({
 }));
 
 const {
-  default: registerSockets, emitEvent, disconnectUser, PING_INTERVAL, PING_TIMEOUT, DELAI_MAX_DISPARITION,
+  default: registerSockets, emitEvent, emitToUsers, disconnectUser, PING_INTERVAL, PING_TIMEOUT, DELAI_MAX_DISPARITION,
 } = await import('../../src/sockets/index.js');
 const { signToken } = await import('../../src/utils/jwt.js');
 
@@ -84,6 +86,7 @@ afterEach(async () => {
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
   inactiveUsers.clear();
+  sessionVersions.clear();
 });
 
 afterAll(async () => {
@@ -91,6 +94,32 @@ afterAll(async () => {
 });
 
 describe('Socket.IO', () => {
+  test('isole les messages privés : un agent tiers ne reçoit pas la conversation', async () => {
+    const destinataire = connect(signToken({ id: 1, role: 'policier' }));
+    const tiers = connect(signToken({ id: 3, role: 'policier' }));
+    await Promise.all([once(destinataire, 'connect'), once(tiers, 'connect')]);
+
+    const message = { id: 91, sender_id: 2, recipient_id: 1, body: 'message privé' };
+    const recu = once(destinataire, 'message:new');
+    let recuParTiers = false;
+    const ecouterTiers = () => { recuParTiers = true; };
+    tiers.on('message:new', ecouterTiers);
+
+    emitToUsers([1, 2], 'message:new', message);
+
+    await expect(recu).resolves.toEqual(message);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    tiers.off('message:new', ecouterTiers);
+    expect(recuParTiers).toBe(false);
+  });
+
+  test('refuse une nouvelle connexion avec une session révoquée', async () => {
+    sessionVersions.set(13, 1);
+    const err = await once(connect(signToken({ id: 13, session_version: 0 })), 'connect_error');
+
+    expect(err.message).toBe('Authentification Socket.IO échouée');
+  });
+
   test('refuse une connexion sans jeton', async () => {
     const err = await once(connect(), 'connect_error');
 
@@ -185,7 +214,6 @@ describe('Socket.IO', () => {
     expect(await disconnected).toBe('io server disconnect');
   });
 });
-
 // Récit R6 (#206) : une présence fiable
 describe('Présence fiable (#206)', () => {
   test('plusieurs onglets du même agent comptent pour une seule présence', async () => {

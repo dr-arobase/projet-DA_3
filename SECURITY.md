@@ -24,6 +24,16 @@ CrimeTracker est un projet scolaire (cours 420-5D1, Collège de Maisonneuve), ma
 - **Correction** sur une branche `fix/…`, revue par un coéquipier, avec un test qui reproduit la faille.
 - **Annonce** dans le ticket public une fois la correction en ligne, sans le détail qui permettrait de l'exploiter ailleurs.
 
+## Audit des dépendances
+
+La CI exécute `npm audit --audit-level=high` pour le backend et le frontend.
+
+- Frontend : aucune vulnérabilité détectée lors du dernier audit.
+- Backend : 18 vulnérabilités modérées transitives provenant de la chaîne de test Jest (`glob` et `minimatch`); aucune vulnérabilité haute ou critique.
+- `npm audit fix --force` propose une modification rétrocompatible de Jest mais ne supprime pas réellement le résiduel. Elle n'est donc pas appliquée tant qu'une version corrigée compatible n'est pas disponible.
+
+Le résultat doit être recontrôlé après chaque mise à jour de Jest, Babel ou `test-exclude`. Ces dépendances sont utilisées pendant les tests et ne sont pas incluses dans l'image de production (`npm ci --omit=dev`).
+
 ## Secrets
 
 Aucun secret ne doit être commis : le fichier `.env` n'est pas versionné, et `.env.example` ne contient que des valeurs d'exemple. Si un secret a été publié par erreur, prévenez Massyle (Product Owner) : il sera changé sur le serveur, ce qui ferme toutes les sessions en cours.

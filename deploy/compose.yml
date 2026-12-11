@@ -46,6 +46,11 @@ services:
       SOCKET_ALLOWED_ORIGINS: ${SOCKET_ALLOWED_ORIGINS:?SOCKET_ALLOWED_ORIGINS manquant dans .env}
       # Production en HTTPS : cookie envoyé seulement en HTTPS. false seulement pour un essai en http://
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      # Connexion GitHub OAuth : secrets fournis uniquement par deploy/.env
+      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
+      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
+      GITHUB_ALLOWED_LOGINS: ${GITHUB_ALLOWED_LOGINS:-}
+      GITHUB_CALLBACK_URL: ${GITHUB_CALLBACK_URL:-https://crimetracker.votre-domaine.ca/api/auth/github/callback}
       # Compte rapide de l'équipe (1 / 2) : jamais créé en production (décision 18)
       COMPTE_EQUIPE: ${COMPTE_EQUIPE:-false}
       # Documentation Swagger (/api-docs) : fermée en production (#194)
@@ -62,6 +67,12 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/"]
+      interval: 10s
+      timeout: 3s
+      start_period: 10s
+      retries: 5
 
   client:
     image: ghcr.io/${OWNER}/crimetracker-client:${TAG:-latest}
@@ -72,6 +83,13 @@ services:
     depends_on:
       api:
         condition: service_healthy
+    healthcheck:
+      # 127.0.0.1 et non localhost : dans Alpine, localhost donne d'abord ::1, que nginx n'écoute pas
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/"]
+      interval: 10s
+      timeout: 3s
+      start_period: 5s
+      retries: 5
 
   # Relais TURN (coturn) pour les appels : quand deux appareils ne peuvent pas se joindre
   # directement (données mobiles, pare-feu), le son et l'image passent par ici.

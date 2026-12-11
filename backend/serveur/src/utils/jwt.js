@@ -18,7 +18,8 @@ export function signToken(payload) {
 }
 
 export function verifyToken(token) {
-  return jwt.verify(token, getSecret());
+  // Accepte uniquement l'algorithme symétrique utilisé par signToken.
+  return jwt.verify(token, getSecret(), { algorithms: ['HS256'] });
 }
 
 // Jeton de la deuxième étape de connexion (double authentification) : le mot de passe ou GitHub
