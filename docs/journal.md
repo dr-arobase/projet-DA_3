@@ -255,6 +255,19 @@ Ce qui bloque :
 Décisions prises :
 •   Soumettre ces corrections dans une PR dédiée avec `Closes #88`, `Closes #104`, `Closes #112` et `Closes #114`, puis demander une revue concrète avant la fusion.
 
+**Bloc des lundi 2 et mardi 3 novembre 2026 — Massyle (Product Owner)** (entrée rédigée après coup le 10 décembre, d'après l'historique GitHub)
+Présence : Massyle
+Tickets suivis : #172 à #194
+Ce qui a avancé :
+•   Vérification complète de l'application et du site en ligne : 23 tickets ouverts le 2 novembre (#172 à #194), chacun avec un responsable.
+•   Création du site de l'équipe, le plan du sprint 3 en ligne, suite de la liste de tâches partagée le 29 octobre : chaque tâche a un responsable, une gravité, une échéance, un critère « Terminé quand » et l'endroit où elle se trouve. Chacun coche ses tâches sur la page et peut y proposer des idées (boîte à idées).
+•   Engagement du sprint 3 écrit le 3 novembre dans `04-sprints.md` : 26 points, un responsable par récit et un ordre d'abandon.
+•   Messagerie (brouillon par conversation, recherche dans le fil), sonnerie des appels, `SECURITY.md`, code de conduite, licence et `CODEOWNERS`.
+Ce qui bloque :
+•   Les PR #161 à #170 attendent une revue.
+Décisions prises :
+•   Le plan en ligne dit à chacun quoi faire; les tickets GitHub et `main` restent la preuve du travail fait.
+
 **Bloc de finition — mercredi 4 novembre 2026**
 Présence : Michael
 Tickets suivis : #120
@@ -265,6 +278,31 @@ Ce qui bloque :
 •   Le parcours complet sur le site en ligne et la coupure réseau réelle de 30 secondes nécessitent l'environnement déployé.
 Décisions prises :
 •   Conserver la récupération native de Socket.IO et compléter les données manquées par une relecture API.
+
+**Bloc du mercredi 4 novembre 2026 — Massyle (Product Owner)** (entrée rédigée après coup le 10 décembre, d'après l'historique GitHub)
+Présence : Massyle
+Tickets suivis : #87, #91, #94, #97 à #101
+Ce qui a avancé :
+•   Plan de corrections fusionné (PR #161 à #170) : relais TURN, Swagger complet, 404 en JSON, mode SQLite retiré, file du géocodage limitée, verrouillage optimiste, journal d'audit, textes invisibles refusés.
+•   PR #201 (messagerie, appels, standards du dépôt) et #203 (appels de groupe jusqu'à 6 personnes, photo de groupe et photo de dossier) fusionnées.
+•   Revue des PR #195, #196 et #197 de Michael : corrections demandées.
+Ce qui bloque :
+•   Les 12 PR ont été fusionnées sans revue d'un coéquipier, contrairement à notre définition de « terminé ».
+
+**Bloc du vendredi 6 novembre 2026 — Massyle (Product Owner)** (entrée rédigée après coup le 10 décembre, d'après l'historique GitHub)
+Présence : Massyle
+Tickets suivis : demandes du PO (devenues #202 et #219 à #223)
+Ce qui a avancé :
+•   Lecture du commentaire de l'enseignement sur la soumission. Trois points à améliorer : la cohérence entre le backlog et le plan des sprints, la précision du journal, les contributions individuelles.
+•   Essai du site en ligne comme un vrai utilisateur; les problèmes trouvés sont ajoutés au plan de l'équipe.
+•   Demandes du PO : alertes permises aux policiers, textes plus longs, archiver au lieu de supprimer, modifier et retirer une diffusion, page « Archives », page Utilisateurs.
+Décisions prises :
+•   Les policiers diffusent des alertes; les communiqués restent aux superviseurs et à la direction.
+•   Un dossier retiré est archivé et peut être réactivé, jamais effacé.
+
+**Lundi 9 novembre 2026 — Massyle (Product Owner)** (entrée rédigée après coup le 10 décembre, d'après l'historique GitHub)
+Ce qui a avancé :
+•   Création d'un deuxième site pour Chrysler, à sa demande : toutes ses tâches, ligne par ligne, pour savoir quoi faire sans chercher dans le plan commun.
 
 **Bloc de finition — mercredi 11 novembre 2026**
 Présence : Michael
@@ -362,6 +400,45 @@ Décisions prises :
 •   Si R5 (#181) n'est pas dans `main` au gel du vendredi 27 novembre, il est coupé selon l'ordre d'abandon.
 •   Prochaine priorité : appliquer `deploy/EXPLOITATION.md` sur Azure, puis l'essai d'un appel en 4G avec le relais TURN (#188).
 
+**Bloc du mercredi 25 novembre 2026 — Massyle (Product Owner)** (entrée rédigée après coup le 10 décembre, d'après l'historique GitHub)
+Présence : Massyle
+Tickets suivis : #188, #207
+Ce qui a avancé :
+•   PR #248 fusionnée : appels sur les réseaux lents ou différents (relais hébergé possible, nouvel essai du chemin réseau), carte grise après la connexion corrigée, corrections visuelles vues sur le site en ligne.
+•   PR #249 fusionnée : page de connexion, faux « 0 » de l'accueil pendant le chargement, « Appeler » depuis l'annuaire, ma partie de la rétrospective du sprint 3.
+Ce qui bloque :
+•   Aucun relais TURN configuré sur Azure (#188) : un appel entre la 4G et un Wi-Fi ne passe pas.
+Décisions prises :
+•   Le mode sombre est reporté : c'est une nouvelle fonction, et le gel est le 27 novembre.
+
+**Bloc du vendredi 27 novembre 2026 (gel des fonctionnalités) — Massyle (Product Owner)** (entrée rédigée après coup le 10 décembre, d'après l'historique GitHub)
+Présence : Massyle
+Tickets suivis : #221, #181
+Ce qui a avancé :
+•   Essai du site en ligne avec plusieurs comptes; bogues corrigés (adresse de dossier invalide, message d'erreur de date, initiales de l'avatar, bandeau « Urgent » trop vieux).
+•   Archivage des dossiers (#221), repris à la place d'Eric : un dossier retiré quitte le registre, la carte et les statistiques, et un superviseur peut le réactiver.
+•   Statistiques calculées en SQL, par période.
+•   Vérification du plan de l'équipe : avancement de chacun comparé à `main`.
+Ce qui bloque :
+•   R5 (#181, test à deux navigateurs) n'est pas dans `main` au gel.
+Décisions prises :
+•   R5 est coupé de l'engagement, selon la règle écrite le 20 novembre.
+
+**Mercredi 2 et jeudi 3 décembre 2026 (remise) — Massyle (Product Owner)** (entrée rédigée après coup le 10 décembre, d'après l'historique GitHub)
+Présence : Massyle
+Tickets suivis : #194, #207, #221
+Ce qui a avancé :
+•   PR #250 fusionnée le 2 décembre, CI verte, en ligne : archivage, page Statistiques refaite, mot de passe oublié (mot de passe temporaire donné par un superviseur), fenêtres de confirmation, numéros de dossier à plusieurs chiffres.
+•   La CI avait d'abord échoué à cause de failles publiées après le 25 novembre dans des dépendances; elles sont mises à jour. 941 tests du backend et 81 du frontend réussis.
+•   3 décembre : correctif pour fermer Swagger d'office en production (#194), prêt sur une branche mais pas encore fusionné. Préparation de la présentation orale.
+Ce qui bloque :
+•   Réglages Azure non faits : Swagger encore ouvert, données de démonstration non chargées.
+•   L'étiquette `finale-v1` n'a pas été posée à l'échéance du 3 décembre.
+Écarts :
+•   Des nouveautés (page Statistiques, mot de passe oublié) ont été ajoutées après le gel du 27 novembre.
+•   La PR #250 a été fusionnée sans revue d'un coéquipier.
+
+**Bloc de reprise — dimanche 6 décembre 2026**
 Présence : Eric (reprise technique sur la branche `feature/merge-main-reprise-taches`)
 Tickets suivis : documentation sécurité, permissions et exploitation
 Ce qui a avancé :
@@ -393,3 +470,15 @@ Contributions :
 • Mise à jour de la documentation d’exploitation et du suivi des tâches.
 Ce qui reste : le workflow post-déploiement nécessite les secrets `POST_DEPLOY_BADGE` et `POST_DEPLOY_PASSWORD`; le test de charge doit être exécuté sur un environnement autorisé. Les contributions documentaires restantes seront traitées dans une prochaine PR.
 Décisions : ne pas présenter les vérifications de production comme exécutées tant que les accès et les secrets n’ont pas été fournis.
+
+**Jeudi 10 décembre 2026 — Massyle (Product Owner)**
+Tickets suivis : #207, #198, #181, PR #252
+Ce qui a avancé :
+•   Bilan du sprint 3, avancement, backlog, contributions de l'équipe, rétrospective et inventaire des tests mis à jour. Les entrées manquantes de Massyle depuis le 2 novembre sont ajoutées et marquées « après coup ».
+•   Vérification des 13 récits `Must` du backlog : tous terminés, ticket fermé et test automatisé dans `main`.
+•   Correction de l'entrée du 20 novembre : Eric avait un commit du 12 novembre et un du 18 novembre sur sa branche; ils n'étaient pas dans `main`.
+•   PR #252 d'Eric (elle remplace la #251) relue, corrigée puis fusionnée, CI et CodeQL verts : Playwright à deux navigateurs, sécurité des sessions, page « Archives ». Corrigé pendant la revue : un appel décroché était coupé de la signalisation au bout de 35 s et noté « Appel manqué », le correctif de la carte avait disparu, les tests Playwright ne passaient pas, les codes 2FA incorrects ne comptaient plus par adresse IP. 983 tests du backend, 88 du frontend et 7 scénarios Playwright réussis.
+Ce qui bloque :
+•   Swagger se ferme d'office en production avec la PR #252 (#194); le 7 décembre, le site ne contenait que 2 dossiers (#209).
+Décisions prises :
+•   `finale-v1` sera posée seulement après l'accord de Massyle, sur un `main` dont la CI est verte. La date réelle restera visible.

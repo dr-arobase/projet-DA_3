@@ -1,10 +1,8 @@
 # Inventaire des tests (FC5)
 
-Un test automatisé par récit terminé, et un test de refus par permission. Mis à jour le 18 novembre 2026.
+Un test automatisé par récit terminé, et un test de refus par permission. Mis à jour le 10 décembre 2026.
 Les chemins partent de `backend/serveur/tests/` (backend, Jest) ou de `frontend/src/tests/` (interface, Vitest).
 La CI lance tout (`scripts/verifier-avant-push.mjs`), dont les tests sur une vraie base PostgreSQL (`integration/`).
-
-> `routes/validation.routes.test.js` (PR #241, C38) et `unit/sockets-validation.test.js` (PR #242, FC4) arrivent avec leurs PR, encore en revue au moment de cet inventaire.
 
 ## Récit → test
 
@@ -32,21 +30,23 @@ La CI lance tout (`scripts/verifier-avant-push.mjs`), dont les tests sur une vra
 | R1. Coupure et reconnexion du temps réel | #120 | état hors ligne, reconnexion comptée, rattrapage ou rechargement | **`frontend: tempsReel.test.jsx` (ajouté, FC5)** |
 | R2. Deux écritures simultanées | #205 | un 200 et un 409, dix en même temps, le perdant réessaie | `integration/concurrence.test.js` |
 | R3. CrimeTracker en ligne | #207 | en-têtes de sécurité nginx, documentation fermée en production | `unit/nginx-csp.test.js`, `routes/api-docs-production.test.js` (le déploiement lui-même se vérifie à la main) |
-| R5. Test de bout en bout à deux navigateurs | #181 | — | **trou** : pas encore dans `main` (récit d'Eric, en cours) |
+| R5. Test de bout en bout à deux navigateurs | #181 | alerte et message en direct entre deux navigateurs, présence, conflit 409, refus, session, 375 px | `e2e/temps-reel.spec.js` à la racine (Playwright, lancé par la CI; PR #252) |
 | R6. Présence fiable | #206 | plusieurs onglets = une présence, départ en moins de 30 s | `unit/sockets.test.js`, `frontend: tempsReel.test.jsx` |
 | PO. Modifier et retirer une diffusion | #220 | auteur ou direction, archivage, remise | `routes/alerts.routes.test.js`, `integration/diffusions-retirees.test.js`, `frontend: elementDiffusion.test.jsx` |
+| PO. Archiver et réactiver un dossier | #221 | retrait sans effacement, onglet « Archivés », réactivation | `routes/criminals.routes.test.js`, `frontend: archives.test.jsx` |
+| Mot de passe oublié | #250 | mot de passe temporaire, changement obligatoire, droits selon le rôle | `routes/users.routes.test.js`, `integration/mot-de-passe.test.js`, `frontend: motDePasseOublie.test.jsx` |
 | Double authentification | #225 | activer, code, codes de secours, réinitialisation par la direction | `integration/deux-facteurs.test.js`, `unit/totp.test.js`, `frontend: DeuxFacteurs.test.jsx`, `frontend: utilisateurs.test.jsx` |
 | Appels audio et vidéo | #56 | signalisation seulement entre agents connectés ou membres du groupe | `unit/appels.test.js`, `unit/appels-groupe.test.js`, `unit/sockets-validation.test.js` |
 
 ## Permission → test de refus
 
 Toutes les routes de l'API sont dans le tableau `ROUTES` de `routes/permissions.routes.test.js`, qui vérifie pour chacune :
-sans jeton → 401, jeton invalide → 403, compte désactivé → 401, et, pour une route réservée, chaque rôle trop bas → 403 « rôle insuffisant ».
+sans jeton → 401, jeton invalide → 401, compte désactivé → 401, et, pour une route réservée, chaque rôle trop bas → 403 « rôle insuffisant ».
 `unit/swagger-routes.test.js` vérifie de son côté que chaque route est documentée.
 
 | Permission | Règle | Test de refus |
 |---|---|---|
-| Être connecté | toute route sauf connexion, GitHub et documentation | `permissions.routes.test.js` (« sans jeton : 401 », « jeton invalide : 403 ») |
+| Être connecté | toute route sauf connexion, GitHub et documentation | `permissions.routes.test.js` (« sans jeton : 401 », « jeton invalide : 401 ») |
 | Compte actif | un compte désactivé perd l'accès tout de suite | `permissions.routes.test.js` (« compte désactivé ») ; Socket.IO : `unit/sockets.test.js` |
 | Modifier un dossier (`PUT /api/criminals/:id`) | superviseur | `permissions.routes.test.js` |
 | Retirer un dossier, retirer sa photo | superviseur | `permissions.routes.test.js` (photo ajoutée, FC5), `criminal-photo.routes.test.js` |
@@ -65,5 +65,5 @@ sans jeton → 401, jeton invalide → 403, compte désactivé → 401, et, pour
 
 ## Trous restants
 
-- **R5 (#181)** : le test à deux navigateurs dans la CI n'est pas encore dans `main`.
+- **R5 (#181)** : comblé le 10 décembre, après l'échéance (PR #252).
 - **R3 (#207)** : la mise en ligne (sauvegarde Azure #184, TURN #188) se vérifie à la main.

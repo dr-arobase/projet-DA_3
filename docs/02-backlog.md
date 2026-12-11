@@ -39,6 +39,8 @@
 
 ---
 
+**État au 10 décembre 2026** : les 13 récits `Must` sont terminés. Chaque ticket est fermé et chaque récit a un test automatisé dans `main` (`inventaire-tests.md`). Les récits `Should` 14 à 17 et les récits `Could` 18 et 19 sont aussi livrés; le récit 20 (application native) n'est pas fait.
+
 ## Récits `Should`
 
 | # | Ticket | Récit | Épique | Points | Sprint |
@@ -83,14 +85,37 @@ Engagés le 3 novembre dans `04-sprints.md` (capacité 26 points). Les récits 1
 | R5 | [#181](https://github.com/dr-arobase/projet-DA_3/issues/181) | En tant qu'équipe, nous voulons un test de bout en bout à deux navigateurs dans la CI, afin de savoir tout de suite si le temps réel casse | REALTIME | 5 | 3 | Eric |
 | R6 | [#206](https://github.com/dr-arobase/projet-DA_3/issues/206) | En tant que superviseur, je veux voir qui est connecté et qu'un agent qui ferme son dernier onglet disparaisse, afin de connaître les effectifs disponibles | ADMIN | 3 | 3 | Chrysler |
 
+**État au 10 décembre 2026** (bilan dans `04-sprints.md`) :
+
+| Récit | État | Preuve ou ce qui reste |
+|---|---|---|
+| R1 | Terminé | PR #204 et #243 |
+| R2 | Terminé | PR #235 |
+| R3 | En partie | En ligne; restent `finale-v1` et les réglages Azure (#184, #188, #209) |
+| R4 | En partie | #174, #175 et #177 fermés; #176 (boutons trop petits) ouvert |
+| R5 | Terminé après l'échéance | Coupé au gel, repris par Eric : 7 scénarios Playwright dans la CI (PR #252, 10 décembre) |
+| R6 | Terminé | PR #236 |
+
+**Tâches `Must` de qualité et de sécurité encore ouvertes** (ce ne sont pas des récits) :
+
+| Ticket | Sujet | Responsable | État |
+|---|---|---|---|
+| #81, #82 | Fin de session et jeton absent de la réponse de connexion | Eric | Dans `main` (PR #252); ticket à fermer |
+| #88 | Méthode : PR revues, journal tenu | Michael | Non respecté sur tout le sprint |
+| #210 | Un compte de démonstration par rôle en ligne | Massyle | `PL-003` et `SM-002` vérifiés le 7 décembre; `PO-001` à vérifier |
+| #211, #214, #215 | Refus par WebSocket, tableau des permissions, XSS | Eric | Dans `main` (PR #252); ticket à fermer |
+| #212 | Essayer de contourner les permissions en ligne | Eric | Résultat à noter dans le ticket |
+| #213 | Démarrage sur une machine propre | Eric | La CI démarre `docker compose`; essai sur un poste neuf à noter |
+| #216 | Parcourir chaque écran avec chaque rôle | Michael | Résultat à noter dans le ticket |
+
 ## Tickets de finition — sprint 3
 
 | Référence | Sujet | Priorité | État |
 |---|---|---:|---|
-| M16–M18 | README, nettoyage documentaire et scénarios E2E | Moyenne | En cours |
-| M19–M23 | Lisibilité, direction E, accessibilité, performance et maquettes | Faible | En cours |
+| M16–M18 | README, nettoyage documentaire et scénarios E2E | Moyenne | README terminé (#104); scénarios écrits (`scenarios-e2e-sprint-3.md`) |
+| M19–M23 | Lisibilité, direction E, accessibilité, performance et maquettes | Faible | En partie : #118 et #176 ouverts |
 | M24–M25 | États de messagerie et recherche en direct | Faible | Implémenté |
-| M26–M30 | Démonstration, équipe, journal, rétrospective et idées | Faible | En cours |
+| M26–M30 | Démonstration, équipe, journal, rétrospective et idées | Faible | En partie : rétrospective de Michael à écrire |
 | M31–M32 | Réponses 403 et appels avec TURN | Élevée / moyenne | 403 implémenté, TURN à configurer |
 
 ## Démarche d'estimation
